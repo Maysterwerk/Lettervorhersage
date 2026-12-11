@@ -109,7 +109,7 @@
       background: #334155;
     }
     .kb-key:disabled {
-      opacity: 0.4;
+      opacity: 0.38;
       cursor: not-allowed;
     }
 
@@ -153,7 +153,7 @@
   </header>
 
   <!-- TOAST / NACHRICHTEN-BOX -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 border border-cyan-500/60 text-cyan-200 text-sm font-semibold shadow-2xl transition-all"></div>
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 border border-cyan-500/60 text-cyan-200 text-sm font-semibold shadow-2xl transition-all text-center max-w-[90%]"></div>
 
   <!-- HAUPTBEREICH -->
   <main class="flex-1 w-full max-w-2xl mx-auto px-3 py-3 flex flex-col justify-between">
@@ -247,7 +247,7 @@
 
       <!-- Wahl: Erstellen oder Beitreten -->
       <div id="onlineChoice" class="space-y-3">
-        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
+        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
           <label class="block text-xs font-bold text-slate-400">Dein Spielername</label>
           <input id="onlineMyName" type="text" maxlength="14" placeholder="z. B. Alex" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-cyan-400" />
         </div>
@@ -275,12 +275,23 @@
             </button>
           </div>
         </div>
+
+        <!-- Verbindungsstatus & Retry -->
+        <div id="onlineStatusBox" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-center space-y-3">
+          <p id="onlineStatusText" class="text-sm font-bold text-cyan-300">Verbinde...</p>
+          <button id="onlineRetryBtn" onclick="retryOnlineConnection()" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">
+            Erneut versuchen
+          </button>
+        </div>
       </div>
 
       <!-- Aktive Lobby -->
       <div id="onlineLobby" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
         <div class="text-center space-y-1">
-          <div class="text-xs font-bold uppercase tracking-widest text-slate-400">Raum-Code</div>
+          <div id="lobbyStatusBadge" class="inline-block px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
+            Raum aktiv – warte auf Spieler
+          </div>
+          <div class="text-xs font-bold uppercase tracking-widest text-slate-400 pt-1">Raum-Code</div>
           <div class="flex items-center justify-center gap-2">
             <span id="lobbyRoomCode" class="text-4xl font-black tracking-[0.2em] text-amber-400">----</span>
             <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-cyan-300">
@@ -343,7 +354,7 @@
         <div class="w-full max-w-sm p-6 rounded-3xl bg-slate-900 border-2 border-amber-400/70 shadow-2xl text-center space-y-5">
           <div class="space-y-1">
             <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-              Gerät weitergeben
+              Spielerwechsel
             </span>
             <h3 class="text-sm font-bold text-slate-400 pt-2">Nächster Spieler:</h3>
             <div id="pauseNextPlayerName" class="text-3xl font-black text-white tracking-tight">---</div>
@@ -384,10 +395,10 @@
 
   <script>
     /* ============================================================================
-       1. DATENBASIS: 66 DEUTSCHE WORTKETTEN-SCHRITTE (EXAKT 5 BUCHSTABEN)
+       1. DATENBASIS: 10 EIGENSTÄNDIGE WORTKETTEN (70 GEPRÜFTE 5-BUCHSTABEN-SCHRITTE)
        ============================================================================ */
     const WORD_CHAINS = [
-      // Kette 1
+      // Kette 1: Alltag & Küche (7 Schritte)
       [
         { word: "PASTA", nextWord: "PISTE", changedIndices: [1, 4], hint: "Skifahren" },
         { word: "PISTE", nextWord: "HIRTE", changedIndices: [0, 2], hint: "Schäfer" },
@@ -395,13 +406,9 @@
         { word: "HARFE", nextWord: "KARTE", changedIndices: [0, 3], hint: "Landkarte / Menü" },
         { word: "KARTE", nextWord: "KANTE", changedIndices: [2], hint: "Scharfer Rand" },
         { word: "KANTE", nextWord: "TANNE", changedIndices: [0, 3], hint: "Weihnachtsbaum" },
-        { word: "TANNE", nextWord: "TONNE", changedIndices: [1], hint: "Müllbehälter" },
-        { word: "TONNE", nextWord: "SONNE", changedIndices: [0], hint: "Zentralstern" },
-        { word: "SONNE", nextWord: "SORTE", changedIndices: [2, 3], hint: "Art / Gattung" },
-        { word: "SORTE", nextWord: "WORTE", changedIndices: [0], hint: "Vokabeln" },
-        { word: "WORTE", nextWord: "WERTE", changedIndices: [1], hint: "Moral / Zahlen" }
+        { word: "TANNE", nextWord: "TONNE", changedIndices: [1], hint: "Müllbehälter" }
       ],
-      // Kette 2
+      // Kette 2: Natur & Wasser (7 Schritte)
       [
         { word: "BLUME", nextWord: "BLASE", changedIndices: [2, 3], hint: "Seifenkugel" },
         { word: "BLASE", nextWord: "BLASS", changedIndices: [4], hint: "Bleich" },
@@ -409,13 +416,9 @@
         { word: "FLUSS", nextWord: "FLUCH", changedIndices: [3, 4], hint: "Verwünschung" },
         { word: "FLUCH", nextWord: "BRUCH", changedIndices: [0, 1], hint: "Knochenverletzung" },
         { word: "BRUCH", nextWord: "BAUCH", changedIndices: [1], hint: "Körpermitte" },
-        { word: "BAUCH", nextWord: "RAUCH", changedIndices: [0], hint: "Qualm" },
-        { word: "RAUCH", nextWord: "REICH", changedIndices: [1, 2], hint: "Wohlhabend" },
-        { word: "REICH", nextWord: "TEICH", changedIndices: [0], hint: "Kleiner See" },
-        { word: "TEICH", nextWord: "WEICH", changedIndices: [0], hint: "Nicht hart" },
-        { word: "WEICH", nextWord: "WEISS", changedIndices: [3, 4], hint: "Farbe des Schnees" }
+        { word: "BAUCH", nextWord: "RAUCH", changedIndices: [0], hint: "Qualm" }
       ],
-      // Kette 3
+      // Kette 3: Sterne & Reise (7 Schritte)
       [
         { word: "STERN", nextWord: "STIRN", changedIndices: [2], hint: "Über den Augen" },
         { word: "STIRN", nextWord: "STIER", changedIndices: [3, 4], hint: "Männliches Rind" },
@@ -423,13 +426,9 @@
         { word: "STEIN", nextWord: "KLEIN", changedIndices: [0, 1], hint: "Nicht groß" },
         { word: "KLEIN", nextWord: "KREIS", changedIndices: [1, 4], hint: "Runde Form" },
         { word: "KREIS", nextWord: "PREIS", changedIndices: [0], hint: "Kosten / Gewinn" },
-        { word: "PREIS", nextWord: "GREIS", changedIndices: [0], hint: "Sehr alter Mann" },
-        { word: "GREIS", nextWord: "GLEIS", changedIndices: [1], hint: "Zugstrecke" },
-        { word: "GLEIS", nextWord: "GLIED", changedIndices: [3, 4], hint: "Körperteil" },
-        { word: "GLIED", nextWord: "BLIND", changedIndices: [0, 3], hint: "Ohne Sehkraft" },
-        { word: "BLIND", nextWord: "BLOND", changedIndices: [2], hint: "Helle Haarfarbe" }
+        { word: "PREIS", nextWord: "GREIS", changedIndices: [0], hint: "Sehr alter Mann" }
       ],
-      // Kette 4
+      // Kette 4: Tiere & Wald (7 Schritte)
       [
         { word: "TIGER", nextWord: "TEUER", changedIndices: [1, 2], hint: "Kostspielig" },
         { word: "TEUER", nextWord: "FEUER", changedIndices: [0], hint: "Lagerflammen" },
@@ -437,13 +436,9 @@
         { word: "FEDER", nextWord: "LEDER", changedIndices: [0], hint: "Schuhmaterial" },
         { word: "LEDER", nextWord: "LEBER", changedIndices: [2], hint: "Inneres Organ" },
         { word: "LEBER", nextWord: "LEGER", changedIndices: [2], hint: "Lässig" },
-        { word: "LEGER", nextWord: "LAGER", changedIndices: [1], hint: "Vorratshaus" },
-        { word: "LAGER", nextWord: "JÄGER", changedIndices: [0, 1], hint: "Waldmann" },
-        { word: "JÄGER", nextWord: "SÄGER", changedIndices: [0], hint: "Holzarbeiter" },
-        { word: "SÄGER", nextWord: "NÄHER", changedIndices: [0, 2], hint: "Dichter dran" },
-        { word: "NÄHER", nextWord: "MÄHER", changedIndices: [0], hint: "Rasen-Gerät" }
+        { word: "LEGER", nextWord: "LAGER", changedIndices: [1], hint: "Vorratshaus" }
       ],
-      // Kette 5
+      // Kette 5: Werkstatt & Haus (7 Schritte)
       [
         { word: "VOGEL", nextWord: "HAGEL", changedIndices: [0, 1], hint: "Eis vom Himmel" },
         { word: "HAGEL", nextWord: "NAGEL", changedIndices: [0], hint: "Für den Hammer" },
@@ -451,13 +446,9 @@
         { word: "NABEL", nextWord: "KABEL", changedIndices: [0], hint: "Stromleitung" },
         { word: "KABEL", nextWord: "GABEL", changedIndices: [0], hint: "Essbesteck" },
         { word: "GABEL", nextWord: "SÄBEL", changedIndices: [0, 1], hint: "Krummschwert" },
-        { word: "SÄBEL", nextWord: "MÖBEL", changedIndices: [0, 1], hint: "Einrichtung" },
-        { word: "MÖBEL", nextWord: "NEBEL", changedIndices: [0, 1], hint: "Dichte Wolke" },
-        { word: "NEBEL", nextWord: "HEBEL", changedIndices: [0], hint: "Schaltstange" },
-        { word: "HEBEL", nextWord: "HOBEL", changedIndices: [1], hint: "Schreinerwerkzeug" },
-        { word: "HOBEL", nextWord: "HOTEL", changedIndices: [2], hint: "Übernachtungshaus" }
+        { word: "SÄBEL", nextWord: "MÖBEL", changedIndices: [0, 1], hint: "Einrichtung" }
       ],
-      // Kette 6
+      // Kette 6: Träume & Farben (7 Schritte)
       [
         { word: "TRAUM", nextWord: "BRAUN", changedIndices: [0, 4], hint: "Farbe von Holz" },
         { word: "BRAUN", nextWord: "BRAUT", changedIndices: [4], hint: "Frau am Altar" },
@@ -465,11 +456,47 @@
         { word: "KRAUT", nextWord: "GRAUT", changedIndices: [0], hint: "Es dämmert" },
         { word: "GRAUT", nextWord: "TRAUT", changedIndices: [0], hint: "Wagt sich" },
         { word: "TRAUT", nextWord: "TRÄGT", changedIndices: [2, 3], hint: "Hält etwas" },
-        { word: "TRÄGT", nextWord: "PRÄGT", changedIndices: [0], hint: "Münzen herstellen" },
-        { word: "PRÄGT", nextWord: "PLAGT", changedIndices: [1, 2], hint: "Quält" },
-        { word: "PLAGT", nextWord: "KLAGT", changedIndices: [0], hint: "Jammert" },
-        { word: "KLAGT", nextWord: "FRAGT", changedIndices: [0, 1], hint: "Stellt eine Frage" },
-        { word: "FRAGT", nextWord: "TRAGT", changedIndices: [0], hint: "Ihr hebt" }
+        { word: "TRÄGT", nextWord: "PRÄGT", changedIndices: [0], hint: "Münzen herstellen" }
+      ],
+      // Kette 7: Wetter & Licht (7 Schritte)
+      [
+        { word: "SONNE", nextWord: "SORTE", changedIndices: [2, 3], hint: "Art / Gattung" },
+        { word: "SORTE", nextWord: "WORTE", changedIndices: [0], hint: "Vokabeln" },
+        { word: "WORTE", nextWord: "WERTE", changedIndices: [1], hint: "Moral / Zahlen" },
+        { word: "WERTE", nextWord: "WESTE", changedIndices: [2], hint: "Ärmellose Jacke" },
+        { word: "WESTE", nextWord: "RESTE", changedIndices: [0], hint: "Übriggebliebenes" },
+        { word: "RESTE", nextWord: "RENTE", changedIndices: [2], hint: "Ruhestand" },
+        { word: "RENTE", nextWord: "RENNE", changedIndices: [3], hint: "Lauf schnell!" }
+      ],
+      // Kette 8: Sturm & Stadt (7 Schritte)
+      [
+        { word: "STADT", nextWord: "STAAT", changedIndices: [3], hint: "Land / Nation" },
+        { word: "STAAT", nextWord: "START", changedIndices: [3], hint: "Beginn" },
+        { word: "START", nextWord: "STARK", changedIndices: [4], hint: "Kräftig" },
+        { word: "STARK", nextWord: "STURZ", changedIndices: [2, 4], hint: "Fall" },
+        { word: "STURZ", nextWord: "STURM", changedIndices: [4], hint: "Unwetter" },
+        { word: "STURM", nextWord: "STUMM", changedIndices: [3], hint: "Lautlos" },
+        { word: "STUMM", nextWord: "STAMM", changedIndices: [2], hint: "Baumteil" }
+      ],
+      // Kette 9: Glanz & Blitz (7 Schritte)
+      [
+        { word: "KLAMM", nextWord: "KLANG", changedIndices: [3, 4], hint: "Ton / Sound" },
+        { word: "KLANG", nextWord: "GLANZ", changedIndices: [0, 4], hint: "Schimmer" },
+        { word: "GLANZ", nextWord: "PLATZ", changedIndices: [0, 3], hint: "Ort / Sitz" },
+        { word: "PLATZ", nextWord: "SPATZ", changedIndices: [0, 1], hint: "Kleiner Vogel" },
+        { word: "SPATZ", nextWord: "SPITZ", changedIndices: [2], hint: "Scharf / Hunderasse" },
+        { word: "SPITZ", nextWord: "BLITZ", changedIndices: [0, 1], hint: "Gewitter" },
+        { word: "BLITZ", nextWord: "BLIND", changedIndices: [3, 4], hint: "Ohne Sehkraft" }
+      ],
+      // Kette 10: Kraft & Abenteuer (7 Schritte)
+      [
+        { word: "FRUST", nextWord: "BRUST", changedIndices: [0], hint: "Körperteil" },
+        { word: "BRUST", nextWord: "BRAUT", changedIndices: [2, 3], hint: "Hochzeit" },
+        { word: "BRAUT", nextWord: "KRAUT", changedIndices: [0], hint: "Gemüse / Un..." },
+        { word: "KRAUT", nextWord: "KRAFT", changedIndices: [3], hint: "Stärke" },
+        { word: "KRAFT", nextWord: "KRAMT", changedIndices: [3], hint: "Wühlt herum" },
+        { word: "KRAMT", nextWord: "KRANK", changedIndices: [3, 4], hint: "Nicht gesund" },
+        { word: "KRANK", nextWord: "TRANK", changedIndices: [0], hint: "Zaubergetränk" }
       ]
     ];
 
@@ -540,31 +567,86 @@
     }
 
     /* ============================================================================
-       3. SPIELZUSTAND & NAVIGATION
+       3. SPIELZUSTAND, SHUFFLE & NAVIGATION
        ============================================================================ */
-    const PEER_PREFIX = "lettervorhersage-";
+    const PEER_PREFIX = "lv-room-";
+    const PEER_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let lastStartWord = '';
+    let chainOrder = [];
+    let chainOrderPos = 0;
+    let stepIndex = 0;
+
     let gameState = {
       mode: 'local', // 'local' | 'online-host' | 'online-guest'
-      players: [],   // { id, name, score }
+      status: 'menu', // 'menu' | 'lobby' | 'playing' | 'gameover'
+      players: [],    // { id, name, score }
       activeIndex: 0,
-      chainIndex: 0,
-      stepIndex: 0,
-      currentInput: {}, // { index: 'A' }
-      status: 'menu',   // 'menu' | 'lobby' | 'playing' | 'gameover'
+      currentWord: '',
+      nextWord: '',
+      changedIndices: [],
+      hint: '',
+      currentInput: {},
       isPaused: false,
-      pauseCountdown: 5,
+      pauseSeconds: 5,
       loserName: ''
     };
 
     let timerInterval = null;
     let fastTickInterval = null;
     let pauseInterval = null;
+
     let peer = null;
     let hostConn = null;
     let guestConns = [];
     let myPeerId = null;
     let myName = '';
     let roomCode = '';
+    let connectTimeout = null;
+    let lastOnlineAction = null; // 'create' | 'join'
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function initWordSequence() {
+      chainOrder = shuffleArray(WORD_CHAINS.map((_, idx) => idx));
+      chainOrderPos = 0;
+
+      const firstChain = WORD_CHAINS[chainOrder[0]];
+      const maxStart = Math.max(0, firstChain.length - 2);
+      let candidateStep = Math.floor(Math.random() * (maxStart + 1));
+
+      // Vermeide direktes Wiederholen des letzten Startworts
+      if (firstChain[candidateStep].word === lastStartWord && firstChain.length > 1) {
+        candidateStep = (candidateStep + 1) % firstChain.length;
+      }
+
+      stepIndex = candidateStep;
+      const step = firstChain[stepIndex];
+      lastStartWord = step.word;
+      applyStepToState(step);
+    }
+
+    function applyStepToState(step) {
+      gameState.currentWord = step.word;
+      gameState.nextWord = step.nextWord;
+      gameState.changedIndices = [...step.changedIndices];
+      gameState.hint = step.hint;
+      gameState.currentInput = {};
+    }
 
     function showScreen(id) {
       document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
@@ -579,11 +661,12 @@
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(t._timeout);
-      t._timeout = setTimeout(() => t.classList.add('hidden'), 2600);
+      t._timeout = setTimeout(() => t.classList.add('hidden'), 2800);
     }
 
     function confirmExitToMenu() {
       stopTimers();
+      clearTimeout(connectTimeout);
       if (peer) {
         peer.destroy();
         peer = null;
@@ -592,6 +675,9 @@
       hostConn = null;
       gameState.status = 'menu';
       document.getElementById('turnPauseOverlay').classList.add('hidden');
+      document.getElementById('onlineChoice').classList.remove('hidden');
+      document.getElementById('onlineLobby').classList.add('hidden');
+      document.getElementById('onlineStatusBox').classList.add('hidden');
       showScreen('screen-menu');
     }
 
@@ -626,18 +712,14 @@
         players.push({ id: `local-${i}`, name: val, score: startPts });
       }
 
-      gameState = {
-        mode: 'local',
-        players,
-        activeIndex: 0,
-        chainIndex: Math.floor(Math.random() * WORD_CHAINS.length),
-        stepIndex: 0,
-        currentInput: {},
-        status: 'playing',
-        isPaused: false,
-        pauseCountdown: 5,
-        loserName: ''
-      };
+      gameState.mode = 'local';
+      gameState.status = 'playing';
+      gameState.players = players;
+      gameState.activeIndex = 0;
+      gameState.isPaused = false;
+      gameState.pauseSeconds = 5;
+      gameState.loserName = '';
+      initWordSequence();
 
       showScreen('screen-game');
       renderGame(true);
@@ -645,39 +727,62 @@
     }
 
     /* ============================================================================
-       5. ONLINE-RAUM (PEERJS)
+       5. ONLINE-RAUM (PEERJS MIT STUN, TIMEOUT & AUTORITATIVEM HOST)
        ============================================================================ */
     function generateRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne O/0, I/1
       let code = '';
       for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
       return code;
     }
 
+    function setOnlineStatus(text, showRetry = false) {
+      const box = document.getElementById('onlineStatusBox');
+      const txt = document.getElementById('onlineStatusText');
+      const btn = document.getElementById('onlineRetryBtn');
+      box.classList.remove('hidden');
+      txt.textContent = text;
+      btn.classList.toggle('hidden', !showRetry);
+    }
+
+    function retryOnlineConnection() {
+      if (lastOnlineAction === 'create') createOnlineRoom();
+      else if (lastOnlineAction === 'join') joinOnlineRoom();
+    }
+
     function createOnlineRoom() {
       initAudio();
+      lastOnlineAction = 'create';
       myName = document.getElementById('onlineMyName').value.trim() || 'Host';
       roomCode = generateRoomCode();
       const startPts = Math.max(10, parseInt(document.getElementById('onlineStartPoints').value, 10) || 100);
 
+      clearTimeout(connectTimeout);
       if (peer) peer.destroy();
-      peer = new Peer(PEER_PREFIX + roomCode);
+      guestConns = [];
+      setOnlineStatus('Verbinde mit Server...', false);
+
+      peer = new Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
+
+      connectTimeout = setTimeout(() => {
+        if (gameState.status !== 'lobby') {
+          setOnlineStatus('Zeitüberschreitung beim Erstellen des Raums.', true);
+          if (peer) peer.destroy();
+        }
+      }, 10000);
 
       peer.on('open', (id) => {
+        clearTimeout(connectTimeout);
         myPeerId = id;
-        gameState = {
-          mode: 'online-host',
-          players: [{ id: myPeerId, name: myName, score: startPts }],
-          activeIndex: 0,
-          chainIndex: Math.floor(Math.random() * WORD_CHAINS.length),
-          stepIndex: 0,
-          currentInput: {},
-          status: 'lobby',
-          isPaused: false,
-          pauseCountdown: 5,
-          loserName: ''
-        };
+        gameState.mode = 'online-host';
+        gameState.status = 'lobby';
+        gameState.players = [{ id: myPeerId, name: myName, score: startPts }];
+        gameState.activeIndex = 0;
+        gameState.isPaused = false;
+        gameState.pauseSeconds = 5;
+        gameState.loserName = '';
 
+        document.getElementById('onlineStatusBox').classList.add('hidden');
         document.getElementById('onlineChoice').classList.add('hidden');
         document.getElementById('onlineLobby').classList.remove('hidden');
         document.getElementById('lobbyRoomCode').textContent = roomCode;
@@ -688,6 +793,9 @@
       });
 
       peer.on('connection', (conn) => {
+        conn.on('open', () => {
+          guestConns.push(conn);
+        });
         conn.on('data', (data) => handleHostReceiveData(conn, data));
         conn.on('close', () => {
           guestConns = guestConns.filter(c => c !== conn);
@@ -695,12 +803,14 @@
       });
 
       peer.on('error', (err) => {
-        showToast('Verbindungsfehler: ' + err.type);
+        clearTimeout(connectTimeout);
+        setOnlineStatus(`Verbindungsfehler: ${err.type}`, true);
       });
     }
 
     function joinOnlineRoom() {
       initAudio();
+      lastOnlineAction = 'join';
       myName = document.getElementById('onlineMyName').value.trim() || 'Gast';
       const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
       if (code.length !== 4) {
@@ -709,15 +819,27 @@
       }
       roomCode = code;
 
+      clearTimeout(connectTimeout);
       if (peer) peer.destroy();
-      peer = new Peer();
+      setOnlineStatus(`Verbinde mit Raum ${roomCode}...`, false);
+
+      peer = new Peer(undefined, PEER_CONFIG);
+
+      connectTimeout = setTimeout(() => {
+        if (gameState.status !== 'lobby' && gameState.status !== 'playing') {
+          setOnlineStatus('Raum nicht gefunden oder Host offline (Timeout).', true);
+          if (peer) peer.destroy();
+        }
+      }, 10000);
 
       peer.on('open', (id) => {
         myPeerId = id;
-        hostConn = peer.connect(PEER_PREFIX + roomCode);
+        hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
 
         hostConn.on('open', () => {
-          hostConn.send({ type: 'join', name: myName, id: myPeerId });
+          clearTimeout(connectTimeout);
+          hostConn.send({ type: 'join', name: myName, peerId: myPeerId });
+          document.getElementById('onlineStatusBox').classList.add('hidden');
           document.getElementById('onlineChoice').classList.add('hidden');
           document.getElementById('onlineLobby').classList.remove('hidden');
           document.getElementById('lobbyRoomCode').textContent = roomCode;
@@ -728,52 +850,73 @@
 
         hostConn.on('data', (data) => {
           if (data.type === 'state') {
-            const prevStep = gameState.stepIndex;
-            const prevChain = gameState.chainIndex;
-            gameState = data.state;
+            const prevWord = gameState.currentWord;
+            const prevStatus = gameState.status;
+            Object.assign(gameState, data.state);
             gameState.mode = 'online-guest';
 
             if (gameState.status === 'lobby') {
               updateLobbyUI();
             } else if (gameState.status === 'playing') {
-              if (document.getElementById('screen-game').classList.contains('hidden')) {
+              if (prevStatus !== 'playing' || document.getElementById('screen-game').classList.contains('hidden')) {
                 showScreen('screen-game');
               }
-              const wordChanged = (prevStep !== gameState.stepIndex || prevChain !== gameState.chainIndex);
+              const wordChanged = prevWord !== gameState.currentWord;
               renderGame(wordChanged);
               if (data.sound) playSound(data.sound);
               if (data.shake) triggerShakeAnimation();
             } else if (gameState.status === 'gameover') {
+              if (data.sound) playSound(data.sound);
               showGameOver();
             }
           }
         });
 
-        hostConn.on('error', () => showToast('Raum nicht gefunden!'));
+        hostConn.on('close', () => {
+          showToast('Verbindung zum Host getrennt.');
+          confirmExitToMenu();
+        });
+
+        hostConn.on('error', () => {
+          clearTimeout(connectTimeout);
+          setOnlineStatus('Raum nicht gefunden oder Host offline.', true);
+        });
+      });
+
+      peer.on('error', () => {
+        clearTimeout(connectTimeout);
+        setOnlineStatus('Raum nicht gefunden oder Host offline.', true);
       });
     }
 
     function handleHostReceiveData(conn, data) {
       if (data.type === 'join') {
         if (gameState.players.length >= 6 || gameState.status !== 'lobby') return;
-        guestConns.push(conn);
-        const startPts = gameState.players[0].score;
-        gameState.players.push({ id: data.id, name: data.name, score: startPts });
+        const alreadyIn = gameState.players.some(p => p.id === data.peerId);
+        if (!alreadyIn) {
+          const startPts = gameState.players[0].score;
+          gameState.players.push({ id: data.peerId, name: data.name, score: startPts });
+        }
         updateLobbyUI();
         broadcastState();
-      } else if (data.type === 'key') {
+      } else if (data.type === 'input') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
           processKeyInput(data.key);
+        }
+      } else if (data.type === 'backspace') {
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
+          processKeyInput('BACK');
         }
       } else if (data.type === 'skip') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
           performSkip();
         }
       } else if (data.type === 'ready') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && gameState.isPaused) {
           endTurnPause();
         }
       }
@@ -820,8 +963,6 @@
 
     function leaveOnlineLobby() {
       confirmExitToMenu();
-      document.getElementById('onlineChoice').classList.remove('hidden');
-      document.getElementById('onlineLobby').classList.add('hidden');
     }
 
     function startOnlineGame() {
@@ -830,6 +971,11 @@
         return;
       }
       gameState.status = 'playing';
+      gameState.activeIndex = 0;
+      gameState.isPaused = false;
+      gameState.pauseSeconds = 5;
+      initWordSequence();
+
       showScreen('screen-game');
       renderGame(true);
       broadcastState();
@@ -839,11 +985,6 @@
     /* ============================================================================
        6. SPIELLOGIK, TIMER, RENDERING & PAUSE
        ============================================================================ */
-    function getCurrentStep() {
-      const chain = WORD_CHAINS[gameState.chainIndex];
-      return chain[gameState.stepIndex % chain.length];
-    }
-
     function isMyTurn() {
       if (gameState.mode === 'local') return true;
       const activePlayer = gameState.players[gameState.activeIndex];
@@ -893,12 +1034,11 @@
     function renderGame(animateFlip = false) {
       renderPlayerBar();
 
-      const step = getCurrentStep();
       const tilesEl = document.getElementById('wordTiles');
-      const chars = step.word.split('');
+      const chars = gameState.currentWord.split('');
 
       tilesEl.innerHTML = chars.map((ch, idx) => {
-        const isTarget = step.changedIndices.includes(idx);
+        const isTarget = gameState.changedIndices.includes(idx);
         const typed = gameState.currentInput[idx];
         const flipClass = animateFlip ? 'animate-flip' : '';
 
@@ -919,7 +1059,7 @@
         }
       }).join('');
 
-      document.getElementById('hintWord').textContent = step.hint;
+      document.getElementById('hintWord').textContent = gameState.hint;
 
       const activePlayer = gameState.players[gameState.activeIndex];
       const banner = document.getElementById('turnBanner');
@@ -950,7 +1090,7 @@
         overlay.classList.remove('hidden');
         const activePlayer = gameState.players[gameState.activeIndex];
         document.getElementById('pauseNextPlayerName').textContent = activePlayer ? activePlayer.name : '---';
-        document.getElementById('pauseCountdownText').textContent = `Startet in ${gameState.pauseCountdown}s...`;
+        document.getElementById('pauseCountdownText').textContent = `Startet in ${gameState.pauseSeconds}s...`;
 
         const readyBtn = document.getElementById('pauseReadyBtn');
         if (isMyTurn()) {
@@ -966,7 +1106,7 @@
     function startTurnPause() {
       clearInterval(pauseInterval);
       gameState.isPaused = true;
-      gameState.pauseCountdown = 5;
+      gameState.pauseSeconds = 5;
       renderGame(true);
       broadcastState('correct');
 
@@ -975,8 +1115,8 @@
           clearInterval(pauseInterval);
           return;
         }
-        gameState.pauseCountdown--;
-        if (gameState.pauseCountdown <= 0) {
+        gameState.pauseSeconds--;
+        if (gameState.pauseSeconds <= 0) {
           endTurnPause();
         } else {
           renderPauseOverlay();
@@ -988,7 +1128,7 @@
     function endTurnPause() {
       clearInterval(pauseInterval);
       gameState.isPaused = false;
-      gameState.pauseCountdown = 5;
+      gameState.pauseSeconds = 5;
       renderGame(false);
       broadcastState();
     }
@@ -997,7 +1137,7 @@
       if (gameState.status !== 'playing' || !gameState.isPaused || !isMyTurn()) return;
       initAudio();
       if (gameState.mode === 'online-guest') {
-        hostConn.send({ type: 'ready', id: myPeerId });
+        hostConn.send({ type: 'ready', peerId: myPeerId });
         return;
       }
       endTurnPause();
@@ -1026,15 +1166,15 @@
       initAudio();
 
       if (gameState.mode === 'online-guest') {
-        hostConn.send({ type: 'key', id: myPeerId, key });
+        if (key === 'BACK') hostConn.send({ type: 'backspace', peerId: myPeerId });
+        else hostConn.send({ type: 'input', peerId: myPeerId, key });
         return;
       }
       processKeyInput(key);
     }
 
     function processKeyInput(key) {
-      const step = getCurrentStep();
-      const targets = step.changedIndices;
+      const targets = gameState.changedIndices;
 
       if (key === 'BACK') {
         for (let i = targets.length - 1; i >= 0; i--) {
@@ -1066,13 +1206,14 @@
     }
 
     function checkAnswer() {
-      const step = getCurrentStep();
       let builtWord = '';
       for (let i = 0; i < 5; i++) {
-        builtWord += step.changedIndices.includes(i) ? gameState.currentInput[i] : step.word[i];
+        builtWord += gameState.changedIndices.includes(i)
+          ? gameState.currentInput[i]
+          : gameState.currentWord[i];
       }
 
-      if (builtWord === step.nextWord) {
+      if (builtWord === gameState.nextWord) {
         playSound('correct');
         advanceToNextWord(true);
       } else {
@@ -1090,8 +1231,7 @@
     function triggerShakeAnimation() {
       const tilesEl = document.getElementById('wordTiles');
       tilesEl.classList.add('animate-shake');
-      const step = getCurrentStep();
-      step.changedIndices.forEach(idx => {
+      gameState.changedIndices.forEach(idx => {
         const t = document.getElementById(`tile-${idx}`);
         if (t) t.classList.add('tile-error');
       });
@@ -1101,14 +1241,20 @@
     }
 
     function advanceToNextWord(switchPlayer = true) {
-      gameState.currentInput = {};
-      const chain = WORD_CHAINS[gameState.chainIndex];
-      if (gameState.stepIndex + 1 < chain.length) {
-        gameState.stepIndex++;
+      const currentChain = WORD_CHAINS[chainOrder[chainOrderPos]];
+      if (stepIndex + 1 < currentChain.length) {
+        stepIndex++;
       } else {
-        gameState.chainIndex = (gameState.chainIndex + 1) % WORD_CHAINS.length;
-        gameState.stepIndex = 0;
+        chainOrderPos++;
+        if (chainOrderPos >= chainOrder.length) {
+          chainOrder = shuffleArray(WORD_CHAINS.map((_, idx) => idx));
+          chainOrderPos = 0;
+        }
+        stepIndex = 0;
       }
+
+      const nextStep = WORD_CHAINS[chainOrder[chainOrderPos]][stepIndex];
+      applyStepToState(nextStep);
 
       if (switchPlayer) {
         gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
@@ -1122,7 +1268,7 @@
     function handleSkip() {
       if (gameState.status !== 'playing' || gameState.isPaused || !isMyTurn()) return;
       if (gameState.mode === 'online-guest') {
-        hostConn.send({ type: 'skip', id: myPeerId });
+        hostConn.send({ type: 'skip', peerId: myPeerId });
         return;
       }
       performSkip();
@@ -1174,12 +1320,11 @@
 
       gameState.players.forEach(p => p.score = startPts);
       gameState.activeIndex = 0;
-      gameState.chainIndex = Math.floor(Math.random() * WORD_CHAINS.length);
-      gameState.stepIndex = 0;
-      gameState.currentInput = {};
       gameState.status = 'playing';
       gameState.isPaused = false;
-      gameState.pauseCountdown = 5;
+      gameState.pauseSeconds = 5;
+      gameState.loserName = '';
+      initWordSequence();
 
       showScreen('screen-game');
       renderGame(true);
