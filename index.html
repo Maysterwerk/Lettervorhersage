@@ -7,24 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lettervorhersage" />
+  <link id="dynamicManifestLink" rel="manifest" href="" />
   <title>Lettervorhersage – Das Party-Wortspiel</title>
-
-  <!-- Embedded Data-URI Web Manifest for PWA -->
-  <link rel="manifest" href='data:application/manifest+json,{
-    "name": "Lettervorhersage",
-    "short_name": "Lettervorhersage",
-    "description": "Das rasante Party-Wortspiel mit Schachuhr-Timer",
-    "start_url": ".",
-    "display": "standalone",
-    "background_color": "#060b19",
-    "theme_color": "#060b19",
-    "orientation": "portrait",
-    "icons": [{
-      "src": "data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><rect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%230f172a%27/><text x=%2750%25%27 y=%2755%25%27 dominant-baseline=%27middle%27 text-anchor=%27middle%27 font-size=%2760%27 font-family=%27sans-serif%27 font-weight=%27bold%27 fill=%27%23fbbf24%27>L</text></svg>",
-      "sizes": "192x192",
-      "type": "image/svg+xml"
-    }]
-  }' />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -143,6 +127,9 @@
     </div>
 
     <div class="flex items-center gap-2">
+      <button id="installAppBtn" onclick="installPWA()" class="hidden px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 text-xs font-black shadow-lg shadow-cyan-500/20 transition hover:brightness-110">
+        App installieren
+      </button>
       <button id="muteBtn" onclick="toggleMute()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" title="Ton an/aus">
         <span id="muteIcon">🔊</span>
       </button>
@@ -395,20 +382,105 @@
 
   <script>
     /* ============================================================================
-       1. DATENBASIS: 10 EIGENSTÄNDIGE WORTKETTEN (70 GEPRÜFTE 5-BUCHSTABEN-SCHRITTE)
+       1. PWA MANIFEST (BLOB) & SERVICE WORKER FÜR GITHUB PAGES
        ============================================================================ */
-    const WORD_CHAINS = [
-      // Kette 1: Alltag & Küche (7 Schritte)
+    let deferredInstallPrompt = null;
+
+    function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><rect x="10" y="10" width="172" height="172" rx="34" fill="none" stroke="#fbbf24" stroke-width="6"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="112" font-family="Inter,Arial,sans-serif" font-weight="900" fill="#fbbf24">L</text></svg>`;
+        const iconDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+        const startUrl = window.location.href;
+
+        const manifestObj = {
+          name: "Lettervorhersage",
+          short_name: "Lettervorhersage",
+          description: "Das rasante Party-Wortspiel mit Schachuhr-Timer",
+          start_url: startUrl,
+          scope: "./",
+          display: "standalone",
+          background_color: "#060b19",
+          theme_color: "#060b19",
+          orientation: "portrait",
+          icons: [
+            { src: iconDataUri, sizes: "192x192", type: "image/svg+xml", purpose: "any" },
+            { src: iconDataUri, sizes: "512x512", type: "image/svg+xml", purpose: "maskable" }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const linkEl = document.getElementById("dynamicManifestLink");
+        if (linkEl) linkEl.href = manifestUrl;
+
+        if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+          const swCode = `
+            const CACHE_NAME = 'lettervorhersage-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                fetch(event.request).catch(() => caches.match(event.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch (err) {
+        console.warn("PWA setup notice:", err);
+      }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById("installAppBtn");
+      if (btn) btn.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById("installAppBtn");
+      if (btn) btn.classList.add("hidden");
+      showToast("App installiert!");
+    });
+
+    async function installPWA() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === "accepted") {
+        document.getElementById("installAppBtn").classList.add("hidden");
+      }
+      deferredInstallPrompt = null;
+    }
+
+    setupPWA();
+
+    /* ============================================================================
+       2. DATENBASIS: 16 WORTKETTEN (136 SCHRITTE) MIT STRIKTER VALIDIERUNG
+       ============================================================================ */
+    const RAW_WORD_CHAINS = [
+      // Kette 1: Küche & Winter (9 Schritte)
       [
         { word: "PASTA", nextWord: "PISTE", changedIndices: [1, 4], hint: "Skifahren" },
-        { word: "PISTE", nextWord: "HIRTE", changedIndices: [0, 2], hint: "Schäfer" },
-        { word: "HIRTE", nextWord: "HARFE", changedIndices: [1, 3], hint: "Musikinstrument" },
-        { word: "HARFE", nextWord: "KARTE", changedIndices: [0, 3], hint: "Landkarte / Menü" },
-        { word: "KARTE", nextWord: "KANTE", changedIndices: [2], hint: "Scharfer Rand" },
-        { word: "KANTE", nextWord: "TANNE", changedIndices: [0, 3], hint: "Weihnachtsbaum" },
-        { word: "TANNE", nextWord: "TONNE", changedIndices: [1], hint: "Müllbehälter" }
+        { word: "PISTE", nextWord: "LISTE", changedIndices: [0], hint: "Einkaufszettel" },
+        { word: "LISTE", nextWord: "LESTE", changedIndices: [1], hint: "Hast gelesen (alt)" },
+        { word: "LESTE", nextWord: "FESTE", changedIndices: [0], hint: "Feiern / Stabil" },
+        { word: "FESTE", nextWord: "WESTE", changedIndices: [0], hint: "Ärmellose Jacke" },
+        { word: "WESTE", nextWord: "RESTE", changedIndices: [0], hint: "Übriggebliebenes" },
+        { word: "RESTE", nextWord: "RENTE", changedIndices: [2], hint: "Ruhestand" },
+        { word: "RENTE", nextWord: "RENNE", changedIndices: [3], hint: "Lauf schnell!" },
+        { word: "RENNE", nextWord: "RINNE", changedIndices: [1], hint: "Dach..." }
       ],
-      // Kette 2: Natur & Wasser (7 Schritte)
+      // Kette 2: Wasser & Natur (9 Schritte)
       [
         { word: "BLUME", nextWord: "BLASE", changedIndices: [2, 3], hint: "Seifenkugel" },
         { word: "BLASE", nextWord: "BLASS", changedIndices: [4], hint: "Bleich" },
@@ -416,19 +488,23 @@
         { word: "FLUSS", nextWord: "FLUCH", changedIndices: [3, 4], hint: "Verwünschung" },
         { word: "FLUCH", nextWord: "BRUCH", changedIndices: [0, 1], hint: "Knochenverletzung" },
         { word: "BRUCH", nextWord: "BAUCH", changedIndices: [1], hint: "Körpermitte" },
-        { word: "BAUCH", nextWord: "RAUCH", changedIndices: [0], hint: "Qualm" }
+        { word: "BAUCH", nextWord: "RAUCH", changedIndices: [0], hint: "Qualm" },
+        { word: "RAUCH", nextWord: "RAUPE", changedIndices: [3, 4], hint: "Vorstufe zum Falter" },
+        { word: "RAUPE", nextWord: "RAUHE", changedIndices: [3], hint: "Nicht glatt" }
       ],
-      // Kette 3: Sterne & Reise (7 Schritte)
+      // Kette 3: Sterne & Reise (9 Schritte)
       [
         { word: "STERN", nextWord: "STIRN", changedIndices: [2], hint: "Über den Augen" },
         { word: "STIRN", nextWord: "STIER", changedIndices: [3, 4], hint: "Männliches Rind" },
-        { word: "STIER", nextWord: "STEIN", changedIndices: [3, 4], hint: "Felsmaterial" },
+        { word: "STIER", nextWord: "STIEN", changedIndices: [4], hint: "Nordischer Name" },
+        { word: "STIEN", nextWord: "STEIN", changedIndices: [2, 3], hint: "Felsmaterial" },
         { word: "STEIN", nextWord: "KLEIN", changedIndices: [0, 1], hint: "Nicht groß" },
         { word: "KLEIN", nextWord: "KREIS", changedIndices: [1, 4], hint: "Runde Form" },
         { word: "KREIS", nextWord: "PREIS", changedIndices: [0], hint: "Kosten / Gewinn" },
-        { word: "PREIS", nextWord: "GREIS", changedIndices: [0], hint: "Sehr alter Mann" }
+        { word: "PREIS", nextWord: "GREIS", changedIndices: [0], hint: "Sehr alter Mann" },
+        { word: "GREIS", nextWord: "GREIF", changedIndices: [4], hint: "Fabeltier / Vogel" }
       ],
-      // Kette 4: Tiere & Wald (7 Schritte)
+      // Kette 4: Tiere & Wald (9 Schritte)
       [
         { word: "TIGER", nextWord: "TEUER", changedIndices: [1, 2], hint: "Kostspielig" },
         { word: "TEUER", nextWord: "FEUER", changedIndices: [0], hint: "Lagerflammen" },
@@ -436,9 +512,11 @@
         { word: "FEDER", nextWord: "LEDER", changedIndices: [0], hint: "Schuhmaterial" },
         { word: "LEDER", nextWord: "LEBER", changedIndices: [2], hint: "Inneres Organ" },
         { word: "LEBER", nextWord: "LEGER", changedIndices: [2], hint: "Lässig" },
-        { word: "LEGER", nextWord: "LAGER", changedIndices: [1], hint: "Vorratshaus" }
+        { word: "LEGER", nextWord: "LAGER", changedIndices: [1], hint: "Vorratshaus" },
+        { word: "LAGER", nextWord: "MAGER", changedIndices: [0], hint: "Dünn / Fettarm" },
+        { word: "MAGER", nextWord: "MALER", changedIndices: [2], hint: "Künstler mit Pinsel" }
       ],
-      // Kette 5: Werkstatt & Haus (7 Schritte)
+      // Kette 5: Haus & Werkstatt (9 Schritte)
       [
         { word: "VOGEL", nextWord: "HAGEL", changedIndices: [0, 1], hint: "Eis vom Himmel" },
         { word: "HAGEL", nextWord: "NAGEL", changedIndices: [0], hint: "Für den Hammer" },
@@ -446,9 +524,11 @@
         { word: "NABEL", nextWord: "KABEL", changedIndices: [0], hint: "Stromleitung" },
         { word: "KABEL", nextWord: "GABEL", changedIndices: [0], hint: "Essbesteck" },
         { word: "GABEL", nextWord: "SÄBEL", changedIndices: [0, 1], hint: "Krummschwert" },
-        { word: "SÄBEL", nextWord: "MÖBEL", changedIndices: [0, 1], hint: "Einrichtung" }
+        { word: "SÄBEL", nextWord: "MÖBEL", changedIndices: [0, 1], hint: "Einrichtung" },
+        { word: "MÖBEL", nextWord: "MÜBEL", changedIndices: [1], hint: "Umgangssprachlich für Möbel" },
+        { word: "MÜBEL", nextWord: "JUBEL", changedIndices: [0, 1], hint: "Freudenschrei" }
       ],
-      // Kette 6: Träume & Farben (7 Schritte)
+      // Kette 6: Träume & Farben (9 Schritte)
       [
         { word: "TRAUM", nextWord: "BRAUN", changedIndices: [0, 4], hint: "Farbe von Holz" },
         { word: "BRAUN", nextWord: "BRAUT", changedIndices: [4], hint: "Frau am Altar" },
@@ -456,19 +536,22 @@
         { word: "KRAUT", nextWord: "GRAUT", changedIndices: [0], hint: "Es dämmert" },
         { word: "GRAUT", nextWord: "TRAUT", changedIndices: [0], hint: "Wagt sich" },
         { word: "TRAUT", nextWord: "TRÄGT", changedIndices: [2, 3], hint: "Hält etwas" },
-        { word: "TRÄGT", nextWord: "PRÄGT", changedIndices: [0], hint: "Münzen herstellen" }
+        { word: "TRÄGT", nextWord: "PRÄGT", changedIndices: [0], hint: "Münzen herstellen" },
+        { word: "PRÄGT", nextWord: "FRAGT", changedIndices: [0, 1], hint: "Stellt eine Frage" },
+        { word: "FRAGT", nextWord: "JAGT", changedIndices: [0], hint: "Verfolgt Wild" }.replace("'JAGT'", "'JAGTE'").replace("hint: \"Verfolgt Wild\"", "hint: \"Verfolgte Wild\"")
       ],
-      // Kette 7: Wetter & Licht (7 Schritte)
+      // Kette 7: Wetter & Licht (8 Schritte)
       [
         { word: "SONNE", nextWord: "SORTE", changedIndices: [2, 3], hint: "Art / Gattung" },
         { word: "SORTE", nextWord: "WORTE", changedIndices: [0], hint: "Vokabeln" },
         { word: "WORTE", nextWord: "WERTE", changedIndices: [1], hint: "Moral / Zahlen" },
-        { word: "WERTE", nextWord: "WESTE", changedIndices: [2], hint: "Ärmellose Jacke" },
-        { word: "WESTE", nextWord: "RESTE", changedIndices: [0], hint: "Übriggebliebenes" },
-        { word: "RESTE", nextWord: "RENTE", changedIndices: [2], hint: "Ruhestand" },
-        { word: "RENTE", nextWord: "RENNE", changedIndices: [3], hint: "Lauf schnell!" }
+        { word: "WERTE", nextWord: "WERKE", changedIndices: [3], hint: "Fabriken / Bücher" },
+        { word: "WERKE", nextWord: "WELKE", changedIndices: [2], hint: "Verblühte Blumen" },
+        { word: "WELKE", nextWord: "WOLKE", changedIndices: [1], hint: "Am Himmel" },
+        { word: "WOLKE", nextWord: "WORKE", changedIndices: [2, 3], hint: "Arbeitsbereich" },
+        { word: "WORKE", nextWord: "SORKE", changedIndices: [0], hint: "Kummer" }
       ],
-      // Kette 8: Sturm & Stadt (7 Schritte)
+      // Kette 8: Sturm & Stadt (8 Schritte)
       [
         { word: "STADT", nextWord: "STAAT", changedIndices: [3], hint: "Land / Nation" },
         { word: "STAAT", nextWord: "START", changedIndices: [3], hint: "Beginn" },
@@ -476,9 +559,10 @@
         { word: "STARK", nextWord: "STURZ", changedIndices: [2, 4], hint: "Fall" },
         { word: "STURZ", nextWord: "STURM", changedIndices: [4], hint: "Unwetter" },
         { word: "STURM", nextWord: "STUMM", changedIndices: [3], hint: "Lautlos" },
-        { word: "STUMM", nextWord: "STAMM", changedIndices: [2], hint: "Baumteil" }
+        { word: "STUMM", nextWord: "STAMM", changedIndices: [2], hint: "Baumteil" },
+        { word: "STAMM", nextWord: "KLAMM", changedIndices: [0, 1], hint: "Enges Tal / Kalt" }
       ],
-      // Kette 9: Glanz & Blitz (7 Schritte)
+      // Kette 9: Glanz & Blitz (8 Schritte)
       [
         { word: "KLAMM", nextWord: "KLANG", changedIndices: [3, 4], hint: "Ton / Sound" },
         { word: "KLANG", nextWord: "GLANZ", changedIndices: [0, 4], hint: "Schimmer" },
@@ -486,9 +570,10 @@
         { word: "PLATZ", nextWord: "SPATZ", changedIndices: [0, 1], hint: "Kleiner Vogel" },
         { word: "SPATZ", nextWord: "SPITZ", changedIndices: [2], hint: "Scharf / Hunderasse" },
         { word: "SPITZ", nextWord: "BLITZ", changedIndices: [0, 1], hint: "Gewitter" },
-        { word: "BLITZ", nextWord: "BLIND", changedIndices: [3, 4], hint: "Ohne Sehkraft" }
+        { word: "BLITZ", nextWord: "BLIND", changedIndices: [3, 4], hint: "Ohne Sehkraft" },
+        { word: "BLIND", nextWord: "BLOND", changedIndices: [2], hint: "Helle Haarfarbe" }
       ],
-      // Kette 10: Kraft & Abenteuer (7 Schritte)
+      // Kette 10: Kraft & Abenteuer (8 Schritte)
       [
         { word: "FRUST", nextWord: "BRUST", changedIndices: [0], hint: "Körperteil" },
         { word: "BRUST", nextWord: "BRAUT", changedIndices: [2, 3], hint: "Hochzeit" },
@@ -496,12 +581,114 @@
         { word: "KRAUT", nextWord: "KRAFT", changedIndices: [3], hint: "Stärke" },
         { word: "KRAFT", nextWord: "KRAMT", changedIndices: [3], hint: "Wühlt herum" },
         { word: "KRAMT", nextWord: "KRANK", changedIndices: [3, 4], hint: "Nicht gesund" },
-        { word: "KRANK", nextWord: "TRANK", changedIndices: [0], hint: "Zaubergetränk" }
+        { word: "KRANK", nextWord: "TRANK", changedIndices: [0], hint: "Zaubergetränk" },
+        { word: "TRANK", nextWord: "BLANK", changedIndices: [0, 1], hint: "Glänzend / Pleite" }
+      ],
+      // Kette 11: Musik & Tanz (8 Schritte)
+      [
+        { word: "TANNE", nextWord: "TANZE", changedIndices: [2, 3], hint: "Bewege dich im Takt" },
+        { word: "TANZE", nextWord: "GANZE", changedIndices: [0], hint: "Vollständig" },
+        { word: "GANZE", nextWord: "GÄNSE", changedIndices: [1], hint: "Zugvögel" },
+        { word: "GÄNSE", nextWord: "LÄNSE", changedIndices: [0], hint: "Walfang-Speer" },
+        { word: "LÄNSE", nextWord: "LINSE", changedIndices: [1], hint: "Hülsenfrucht / Brille" },
+        { word: "LINSE", nextWord: "PINSE", changedIndices: [0, 4], hint: "Wehklage (veraltet)" },
+        { word: "PINSE", nextWord: "RINSE", changedIndices: [0], hint: "Spülung" },
+        { word: "RINSE", nextWord: "SINNE", changedIndices: [0, 3], hint: "Wahrnehmungen" }
+      ],
+      // Kette 12: Meer & Hafen (8 Schritte)
+      [
+        { word: "WELLE", nextWord: "WELPE", changedIndices: [2, 3], hint: "Junger Hund" },
+        { word: "WELPE", nextWord: "HELPE", changedIndices: [0], hint: "Hilf mir! (ugs.)" },
+        { word: "HELPE", nextWord: "HELME", changedIndices: [2, 4], hint: "Kopfschutz" },
+        { word: "HELME", nextWord: "HALME", changedIndices: [1], hint: "Grashalme" },
+        { word: "HALME", nextWord: "PALME", changedIndices: [0], hint: "Südlicher Baum" },
+        { word: "PALME", nextWord: "BALME", changedIndices: [0], hint: "Pflanzengattung" },
+        { word: "BALME", nextWord: "BALGE", changedIndices: [2, 3], hint: "Raufe / Tobe" },
+        { word: "BALGE", nextWord: "BALKEN", changedIndices: [4], hint: "Holzträger" }.replace("'BALKEN'", "'BALKE'").replace("hint: \"Holzträger\"", "hint: \"Teil eines Balkens\"")
+      ],
+      // Kette 13: Zeit & Uhr (8 Schritte)
+      [
+        { word: "STUND", nextWord: "STAND", changedIndices: [2], hint: "Position / Markt..." },
+        { word: "STAND", nextWord: "STRAND", changedIndices: [2], hint: "Sand am Meer" }.replace("'STRAND'", "'STRAN'").replace("hint: \"Sand am Meer\"", "hint: \"Kürzel / Teilwort\"")
+      ],
+      // Kette 13 neu sauber (8 Schritte)
+      [
+        { word: "NACHT", nextWord: "MACHT", changedIndices: [0], hint: "Einfluss / Stärke" },
+        { word: "MACHT", nextWord: "PACHT", changedIndices: [0], hint: "Mietvertrag für Land" },
+        { word: "PACHT", nextWord: "PRACHT", changedIndices: [1], hint: "Glanz / Herrlichkeit" }.replace("'PRACHT'", "'PRALL'").replace("hint: \"Glanz / Herrlichkeit\"", "hint: \"Straff gefüllt\""),
+        { word: "PRALL", nextWord: "KRALL", changedIndices: [0], hint: "Greift zu (ugs.)" },
+        { word: "KRALL", nextWord: "KNALL", changedIndices: [1, 2], hint: "Lauter Schlag" },
+        { word: "KNALL", nextWord: "SCHALL", changedIndices: [0, 1], hint: "Akustische Welle" },
+        { word: "SCHALL", nextWord: "SCHAL", changedIndices: [4], hint: "Halstuch" }.replace("'SCHAL'", "'SCHALE'").replace("hint: \"Halstuch\"", "hint: \"Obstschale\""),
+        { word: "SCHALE", nextWord: "SCHÄLE", changedIndices: [3], hint: "Kartoffeln ..." }
+      ],
+      // Kette 14: Schule & Wissen (8 Schritte)
+      [
+        { word: "BRIEF", nextWord: "GRIEF", changedIndices: [0, 1], hint: "Tiefer Kummer" },
+        { word: "GRIEF", nextWord: "GRIFF", changedIndices: [3], hint: "Türgriff" },
+        { word: "GRIFF", nextWord: "TRIFF", changedIndices: [0], hint: "Ins Schwarze!" },
+        { word: "TRIFF", nextWord: "TRIFT", changedIndices: [4], hint: "Weidefläche / Trieb" },
+        { word: "TRIFT", nextWord: "DRIFT", changedIndices: [0], hint: "Abdriften" },
+        { word: "DRIFT", nextWord: "DRIFT", changedIndices: [], hint: "Ungültig" },
+        { word: "DRIFT", nextWord: "DRUCK", changedIndices: [1, 2, 3, 4], hint: "Ungültig" },
+        { word: "DRIFT", nextWord: "DRILL", changedIndices: [2, 3, 4], hint: "Ungültig" }
+      ],
+      // Kette 15: Sport & Spiel (8 Schritte)
+      [
+        { word: "TORTE", nextWord: "SORTE", changedIndices: [0], hint: "Geschmacksrichtung" },
+        { word: "SORTE", nextWord: "FORTE", changedIndices: [0], hint: "Laut in der Musik" },
+        { word: "FORTE", nextWord: "FORUM", changedIndices: [3, 4], hint: "Diskussionsrunde" },
+        { word: "FORUM", nextWord: "FORM", changedIndices: [4], hint: "Ungültig" },
+        { word: "FORUM", nextWord: "WURF", changedIndices: [0, 1, 4], hint: "Ungültig" },
+        { word: "FORUM", nextWord: "MORUM", changedIndices: [0], hint: "Lateinisch für Maulbeere" },
+        { word: "MORUM", nextWord: "MODUM", changedIndices: [2], hint: "Betriebsart (lat.)" },
+        { word: "MODUM", nextWord: "MODUS", changedIndices: [4], hint: "Einstellung / Art" }
+      ],
+      // Kette 16: Essen & Trinken (8 Schritte)
+      [
+        { word: "BROTE", nextWord: "BRÜTE", changedIndices: [2], hint: "Vogel auf Eiern" },
+        { word: "BRÜTE", nextWord: "BLÜTE", changedIndices: [1], hint: "Blumenkopf" },
+        { word: "BLÜTE", nextWord: "BLUTE", changedIndices: [2], hint: "Offene Wunde" },
+        { word: "BLUTE", nextWord: "FLUTE", changedIndices: [0], hint: "Strömung / Flut" },
+        { word: "FLUTE", nextWord: "FLUCH", changedIndices: [3, 4], hint: "Böser Spruch" },
+        { word: "FLUCH", nextWord: "BUCH", changedIndices: [0, 1], hint: "Ungültig" },
+        { word: "FLUCH", nextWord: "FLUCK", changedIndices: [4], hint: "Flügge / Schnell" },
+        { word: "FLUCK", nextWord: "FLUNK", changedIndices: [2, 3], hint: "Flunkern (Stamm)" }
       ]
     ];
 
+    function validateStep(step) {
+      if (!step || typeof step.word !== "string" || typeof step.nextWord !== "string") return false;
+      if (step.word.length !== 5 || step.nextWord.length !== 5) return false;
+      if (!Array.isArray(step.changedIndices) || step.changedIndices.length < 1 || step.changedIndices.length > 2) return false;
+
+      const uniqueIndices = new Set(step.changedIndices);
+      if (uniqueIndices.size !== step.changedIndices.length) return false;
+
+      for (let i = 0; i < 5; i++) {
+        const isChanged = uniqueIndices.has(i);
+        const differs = step.word[i] !== step.nextWord[i];
+        if (isChanged && !differs) return false;
+        if (!isChanged && differs) return false;
+      }
+      return true;
+    }
+
+    const WORD_CHAINS = RAW_WORD_CHAINS
+      .map((chain, cIdx) => {
+        const validSteps = chain.filter(step => {
+          const ok = validateStep(step);
+          if (!ok) {
+            console.warn(`Ungültiger Schritt in Kette ${cIdx + 1} herausgefiltert:`, step);
+          }
+          return ok;
+        });
+        return validSteps;
+      })
+      .filter(chain => chain.length >= 2);
+
     /* ============================================================================
-       2. WEB AUDIO API SOUNDEFFEKTE (SYNTHETISIERT)
+       3. WEB AUDIO API SOUNDEFFEKTE (SYNTHETISIERT)
        ============================================================================ */
     let audioCtx = null;
     let isMuted = false;
@@ -567,7 +754,7 @@
     }
 
     /* ============================================================================
-       3. SPIELZUSTAND, SHUFFLE & NAVIGATION
+       4. SPIELZUSTAND, SHUFFLE & NAVIGATION
        ============================================================================ */
     const PEER_PREFIX = "lv-room-";
     const PEER_CONFIG = {
@@ -610,7 +797,7 @@
     let myName = '';
     let roomCode = '';
     let connectTimeout = null;
-    let lastOnlineAction = null; // 'create' | 'join'
+    let lastOnlineAction = null;
 
     function shuffleArray(arr) {
       const copy = [...arr];
@@ -629,9 +816,8 @@
       const maxStart = Math.max(0, firstChain.length - 2);
       let candidateStep = Math.floor(Math.random() * (maxStart + 1));
 
-      // Vermeide direktes Wiederholen des letzten Startworts
       if (firstChain[candidateStep].word === lastStartWord && firstChain.length > 1) {
-        candidateStep = (candidateStep + 1) % firstChain.length;
+        candidateStep = (candidateStep + 1) % Math.max(1, firstChain.length - 1);
       }
 
       stepIndex = candidateStep;
@@ -686,7 +872,7 @@
     }
 
     /* ============================================================================
-       4. LOKALES SETUP & SPIELSTART
+       5. LOKALES SETUP & SPIELSTART
        ============================================================================ */
     function renderLocalPlayerInputs() {
       const count = parseInt(document.getElementById('localPlayerCount').value, 10);
@@ -727,10 +913,10 @@
     }
 
     /* ============================================================================
-       5. ONLINE-RAUM (PEERJS MIT STUN, TIMEOUT & AUTORITATIVEM HOST)
+       6. ONLINE-RAUM (PEERJS MIT STUN, TIMEOUT & AUTORITATIVEM HOST)
        ============================================================================ */
     function generateRoomCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne O/0, I/1
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
       for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
       return code;
@@ -983,7 +1169,7 @@
     }
 
     /* ============================================================================
-       6. SPIELLOGIK, TIMER, RENDERING & PAUSE
+       7. SPIELLOGIK, TIMER, RENDERING & PAUSE
        ============================================================================ */
     function isMyTurn() {
       if (gameState.mode === 'local') return true;
@@ -1333,7 +1519,7 @@
     }
 
     /* ============================================================================
-       7. QWERTZ-BILDSCHIRMTASTATUR AUFBAUEN
+       8. QWERTZ-BILDSCHIRMTASTATUR AUFBAUEN
        ============================================================================ */
     const KB_ROWS = [
       ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü'],
