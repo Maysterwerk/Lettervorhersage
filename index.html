@@ -1,69 +1,63 @@
 <!DOCTYPE html>
-<html lang="de" class="dark">
+<html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#060b19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lettervorhersage" />
-  <link id="dynamicManifestLink" rel="manifest" href="" />
   <title>Lettervorhersage – Das Party-Wortspiel</title>
 
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- PeerJS for Online Multiplayer -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <!-- Google Font: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap');
+
     * {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
     }
 
     body {
-      background: radial-gradient(circle at 50% 0%, #111d38 0%, #060b19 75%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #132244 0%, #060b19 75%);
       color: #f8fafc;
       min-height: 100dvh;
-      overflow-x: hidden;
       margin: 0;
+      overflow-x: hidden;
     }
 
-    /* TV-Show Glow & Kachel-Effekte */
     .tile-fixed {
       background: linear-gradient(145deg, #16223f, #0d1526);
       border: 2px solid #2a3c66;
       box-shadow: 0 6px 15px rgba(0, 0, 0, 0.45);
     }
+
     .tile-target {
       background: linear-gradient(145deg, #f59e0b, #d97706);
       border: 2px solid #fde68a;
       color: #060b19;
-      box-shadow: 0 0 22px rgba(245, 158, 11, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.45);
     }
+
     .tile-target-filled {
       background: linear-gradient(145deg, #06b6d4, #0284c7);
       border: 2px solid #a5f3fc;
-      color: #ffffff;
-      box-shadow: 0 0 22px rgba(6, 182, 212, 0.6);
+      color: #060b19;
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.6);
     }
 
-    /* Flip-Animation beim Wortwechsel */
     @keyframes flipIn {
-      0% { transform: rotateX(90deg) scale(0.92); opacity: 0.4; }
-      60% { transform: rotateX(-12deg) scale(1.04); opacity: 1; }
-      100% { transform: rotateX(0deg) scale(1); opacity: 1; }
+      0% { transform: perspective(400px) rotateX(85deg) scale(0.92); opacity: 0.3; }
+      100% { transform: perspective(400px) rotateX(0deg) scale(1); opacity: 1; }
     }
     .animate-flip {
-      animation: flipIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: flipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Shake-Animation bei falscher Eingabe */
     @keyframes shakeError {
       0%, 100% { transform: translateX(0); }
       20% { transform: translateX(-8px); }
@@ -72,307 +66,281 @@
       80% { transform: translateX(6px); }
     }
     .animate-shake {
-      animation: shakeError 0.36s ease-in-out;
-    }
-    .tile-error {
-      background: linear-gradient(145deg, #ef4444, #b91c1c) !important;
-      border-color: #fca5a5 !important;
-      color: #fff !important;
+      animation: shakeError 0.38s ease-in-out;
     }
 
-    /* Tastatur-Tasten */
-    .kb-key {
+    .key-btn {
       background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
       border: 1px solid #334155;
       box-shadow: 0 3px 0 #020617;
       transition: transform 0.06s, background 0.1s;
     }
-    .kb-key:active:not(:disabled) {
+    .key-btn:active:not(:disabled) {
       transform: translateY(2px);
       box-shadow: 0 1px 0 #020617;
       background: #334155;
     }
-    .kb-key:disabled {
-      opacity: 0.38;
+    .key-btn:disabled {
+      opacity: 0.35;
       cursor: not-allowed;
     }
-
-    /* Aktiver Spieler Pulsieren */
-    @keyframes pulseBorder {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.5); }
-      50% { box-shadow: 0 0 0 6px rgba(251, 191, 36, 0); }
-    }
-    .player-active-glow {
-      animation: pulseBorder 1.5s infinite;
-    }
-
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="flex flex-col min-h-[100dvh]">
+<body class="flex flex-col justify-between">
 
   <!-- KOPFZEILE -->
-  <header class="w-full max-w-2xl mx-auto px-4 py-3 flex items-center justify-between border-b border-slate-800/80">
-    <div class="flex items-center gap-2.5 cursor-pointer" onclick="confirmExitToMenu()">
-      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-amber-500/20">
+  <header class="w-full max-w-2xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between border-b border-slate-800/80">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-amber-500/30">
         L
       </div>
       <div>
-        <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">
-          LETTER<span class="text-amber-400">VORHERSAGE</span>
+        <h1 class="text-base sm:text-lg font-black tracking-wider uppercase leading-none text-white">
+          Letter<span class="text-amber-400">vorhersage</span>
         </h1>
-        <p class="text-[10px] uppercase tracking-widest text-cyan-400 font-semibold">Party-Wortspiel</p>
+        <p class="text-[11px] text-cyan-400 font-semibold tracking-widest uppercase">Party-Wortspiel</p>
       </div>
     </div>
 
     <div class="flex items-center gap-2">
-      <button id="installAppBtn" onclick="installPWA()" class="hidden px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 text-slate-950 text-xs font-black shadow-lg shadow-cyan-500/20 transition hover:brightness-110">
+      <button id="btnInstall" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition">
         App installieren
       </button>
-      <button id="muteBtn" onclick="toggleMute()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 transition" title="Ton an/aus">
-        <span id="muteIcon">🔊</span>
+      <button id="btnMute" title="Ton an/aus" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+        🔊
       </button>
-      <button id="homeBtn" onclick="confirmExitToMenu()" class="hidden px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 transition">
+      <button id="btnHome" class="hidden px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold text-slate-300 hover:bg-slate-700 transition">
         Menü
       </button>
     </div>
   </header>
 
-  <!-- TOAST / NACHRICHTEN-BOX -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 border border-cyan-500/60 text-cyan-200 text-sm font-semibold shadow-2xl transition-all text-center max-w-[90%]"></div>
-
   <!-- HAUPTBEREICH -->
-  <main class="flex-1 w-full max-w-2xl mx-auto px-3 py-3 flex flex-col justify-between">
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-3 flex flex-col justify-center">
 
-    <!-- ==================== 1. STARTBILDSCHIRM ==================== -->
-    <section id="screen-menu" class="my-auto space-y-5 py-4">
-      <div class="text-center space-y-2">
-        <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
+    <!-- 1. STARTBILDSCHIRM -->
+    <section id="screenMenu" class="space-y-5 my-auto">
+      <div class="text-center space-y-2 py-2">
+        <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold uppercase tracking-widest">
           Inspiriert von „Wer stiehlt mir die Show?“
         </span>
-        <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
-          Schnell denken.<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-cyan-400">Buchstaben tauschen.</span>
+        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+          Schnell denken.<br /><span class="text-amber-400">Buchstaben tauschen.</span>
         </h2>
-        <p class="text-slate-400 text-sm max-w-md mx-auto">
+        <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
           Ersetze nur die markierten Buchstaben, stoppe deine Schachuhr und gib an den nächsten Spieler weiter!
         </p>
       </div>
 
-      <!-- Modus-Auswahl -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <button onclick="showScreen('screen-local-setup')" class="group p-5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-amber-400/60 text-left transition-all shadow-xl">
+        <button id="btnModeLocal" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-amber-400/80 transition shadow-xl active:scale-[0.98]">
           <div class="flex items-center justify-between mb-2">
             <span class="text-2xl">📱</span>
-            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300">1 Gerät</span>
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300">1 Gerät</span>
           </div>
           <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Lokal (Pass & Play)</h3>
           <p class="text-xs text-slate-400 mt-1">2–6 Spieler an einem Smartphone oder Tablet. Perfekt für die Couch.</p>
         </button>
 
-        <button onclick="showScreen('screen-online-setup')" class="group p-5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-700/80 hover:border-cyan-400/60 text-left transition-all shadow-xl">
+        <button id="btnModeOnline" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-cyan-400/80 transition shadow-xl active:scale-[0.98]">
           <div class="flex items-center justify-between mb-2">
             <span class="text-2xl">🌐</span>
-            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">PeerJS Live</span>
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">PeerJS Live</span>
           </div>
           <h3 class="text-lg font-extrabold text-white group-hover:text-cyan-300 transition">Online-Raum</h3>
           <p class="text-xs text-slate-400 mt-1">Jeder spielt auf seinem eigenen Smartphone mit 4-stelligem Raum-Code.</p>
         </button>
       </div>
 
-      <!-- Spielregeln kurz -->
       <div class="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-1.5">
-        <div class="font-bold text-amber-400 uppercase tracking-wider">Kurzregeln:</div>
-        <ul class="list-disc list-inside space-y-1 text-slate-400">
-          <li>Jeder startet mit <strong class="text-white">100 Punkten</strong> (einstellbar).</li>
-          <li>Solange du dran bist, verlierst du <strong class="text-white">1 Punkt pro Sekunde</strong>.</li>
-          <li>Tippe <strong class="text-amber-300">nur die farbig markierten Buchstaben</strong> ein.</li>
-          <li>Bei <strong class="text-rose-400">0 Punkten</strong> ist das Spiel vorbei!</li>
+        <p class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Kurzregeln:</p>
+        <ul class="list-disc list-inside space-y-1 text-slate-300">
+          <li>Jeder startet mit <strong>100 Punkten</strong> (einstellbar).</li>
+          <li>Solange du dran bist, verlierst du <strong>1 Punkt pro Sekunde</strong>.</li>
+          <li>Tippe <strong>nur die farbig markierten Buchstaben</strong> ein.</li>
+          <li>Bei <strong>0 Punkten</strong> ist das Spiel vorbei!</li>
         </ul>
       </div>
     </section>
 
-    <!-- ==================== 2. LOKALES SETUP ==================== -->
-    <section id="screen-local-setup" class="hidden my-auto space-y-4 py-2">
+    <!-- 2. LOKAL SETUP -->
+    <section id="screenLocalSetup" class="hidden space-y-4 my-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-xl font-extrabold text-white">Lokales Spiel einrichten</h2>
-        <button onclick="showScreen('screen-menu')" class="text-xs font-bold text-slate-400 hover:text-white">← Zurück</button>
+        <h2 class="text-xl font-black text-white">Lokales Spiel einrichten</h2>
+        <button id="btnBackFromLocal" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">← Zurück</button>
       </div>
 
       <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1">Spieleranzahl (2–6)</label>
-            <select id="localPlayerCount" onchange="renderLocalPlayerInputs()" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
-              <option value="2" selected>2 Spieler</option>
-              <option value="3">3 Spieler</option>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Spieleranzahl (2–6)</label>
+            <select id="localPlayerCount" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
+              <option value="2">2 Spieler</option>
+              <option value="3" selected>3 Spieler</option>
               <option value="4">4 Spieler</option>
               <option value="5">5 Spieler</option>
               <option value="6">6 Spieler</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-400 mb-1">Startpunkte</label>
-            <input id="localStartPoints" type="number" min="20" max="500" value="100" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Startpunkte</label>
+            <input id="localStartPoints" type="number" min="20" max="500" step="10" value="100"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
           </div>
         </div>
 
-        <div id="localPlayerNames" class="space-y-2"></div>
-
-        <button onclick="startLocalGame()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 transition">
-          Spiel starten ▶
-        </button>
+        <div id="localNamesContainer" class="space-y-2.5"></div>
       </div>
+
+      <button id="btnStartLocalGame" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-amber-500/30 active:scale-[0.98] transition">
+        Spiel starten ▶
+      </button>
     </section>
 
-    <!-- ==================== 3. ONLINE SETUP / LOBBY ==================== -->
-    <section id="screen-online-setup" class="hidden my-auto space-y-4 py-2">
+    <!-- 3. ONLINE LOBBY -->
+    <section id="screenOnlineSetup" class="hidden space-y-4 my-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-xl font-extrabold text-white">Online-Raum</h2>
-        <button onclick="leaveOnlineLobby()" class="text-xs font-bold text-slate-400 hover:text-white">← Zurück</button>
+        <h2 class="text-xl font-black text-white">Online-Raum</h2>
+        <button id="btnBackFromOnline" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">← Zurück</button>
       </div>
 
-      <!-- Wahl: Erstellen oder Beitreten -->
-      <div id="onlineChoice" class="space-y-3">
-        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <label class="block text-xs font-bold text-slate-400">Dein Spielername</label>
-          <input id="onlineMyName" type="text" maxlength="14" placeholder="z. B. Alex" class="w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-cyan-400" />
+      <div id="onlineChoicePanel" class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Dein Spielername</label>
+          <input id="onlinePlayerName" type="text" maxlength="14" placeholder="z. B. Alex"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-cyan-400" />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
-            <h3 class="font-extrabold text-amber-400">Raum erstellen (Host)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-amber-400">Raum erstellen (Host)</h3>
             <div>
-              <label class="block text-xs text-slate-400 mb-1">Startpunkte</label>
-              <input id="onlineStartPoints" type="number" min="20" max="500" value="100" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-bold text-sm" />
+              <label class="block text-[11px] text-slate-400 mb-1">Startpunkte</label>
+              <input id="onlineStartPoints" type="number" min="20" max="500" step="10" value="100"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-sm" />
             </div>
-            <button onclick="createOnlineRoom()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition">
+            <button id="btnCreateRoom" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
               Raum erstellen
             </button>
           </div>
 
-          <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
-            <h3 class="font-extrabold text-cyan-400">Raum beitreten</h3>
+          <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-cyan-400">Raum beitreten</h3>
             <div>
-              <label class="block text-xs text-slate-400 mb-1">4-stelliger Raum-Code</label>
-              <input id="onlineJoinCode" type="text" maxlength="4" placeholder="A7K9" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-black text-center uppercase tracking-widest text-base" />
+              <label class="block text-[11px] text-slate-400 mb-1">4-stelliger Raum-Code</label>
+              <input id="onlineJoinCode" type="text" maxlength="4" placeholder="A7K9"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-black text-sm uppercase tracking-widest text-center" />
             </div>
-            <button onclick="joinOnlineRoom()" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm transition">
+            <button id="btnJoinRoom" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
               Beitreten
             </button>
           </div>
         </div>
-
-        <!-- Verbindungsstatus & Retry -->
-        <div id="onlineStatusBox" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-center space-y-3">
-          <p id="onlineStatusText" class="text-sm font-bold text-cyan-300">Verbinde...</p>
-          <button id="onlineRetryBtn" onclick="retryOnlineConnection()" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">
-            Erneut versuchen
-          </button>
-        </div>
       </div>
 
-      <!-- Aktive Lobby -->
-      <div id="onlineLobby" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
-        <div class="text-center space-y-1">
-          <div id="lobbyStatusBadge" class="inline-block px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
-            Raum aktiv – warte auf Spieler
+      <div id="onlineStatusBox" class="hidden p-3.5 rounded-xl bg-slate-900 border border-cyan-500/40 text-center space-y-2">
+        <p id="onlineStatusText" class="text-sm font-semibold text-cyan-300">Verbinde...</p>
+        <button id="btnOnlineRetry" class="hidden px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600">
+          Erneut versuchen
+        </button>
+      </div>
+
+      <div id="onlineLobbyPanel" class="hidden p-4 rounded-2xl bg-slate-900/95 border border-slate-700 space-y-4">
+        <div class="flex items-center justify-between bg-slate-950 p-3.5 rounded-xl border border-amber-500/40">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Raum-Code</p>
+            <p id="lobbyRoomCode" class="text-3xl font-black tracking-[0.22em] text-amber-400">----</p>
           </div>
-          <div class="text-xs font-bold uppercase tracking-widest text-slate-400 pt-1">Raum-Code</div>
-          <div class="flex items-center justify-center gap-2">
-            <span id="lobbyRoomCode" class="text-4xl font-black tracking-[0.2em] text-amber-400">----</span>
-            <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-cyan-300">
-              Kopieren
-            </button>
-          </div>
+          <button id="btnCopyCode" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white active:scale-95 transition">
+            Kopieren
+          </button>
         </div>
 
         <div>
-          <div class="text-xs font-bold text-slate-400 mb-2">Verbundene Spieler (<span id="lobbyPlayerCount">1</span>/6):</div>
-          <div id="lobbyPlayerList" class="space-y-1.5"></div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Verbundene Spieler (<span id="lobbyPlayerCount">1</span>/6):
+          </p>
+          <ul id="lobbyPlayerList" class="space-y-1.5"></ul>
         </div>
 
-        <button id="hostStartBtn" onclick="startOnlineGame()" class="hidden w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-base shadow-lg">
+        <button id="btnStartOnlineGame" class="hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-amber-500/30">
           Spiel für alle starten ▶
         </button>
-        <div id="guestWaitText" class="hidden text-center text-xs text-cyan-300 font-semibold animate-pulse">
+        <p id="guestWaitHint" class="hidden text-center text-xs text-cyan-300 font-semibold animate-pulse">
           Warte darauf, dass der Host das Spiel startet...
-        </div>
+        </p>
       </div>
     </section>
 
-    <!-- ==================== 4. SPIELBILDSCHIRM ==================== -->
-    <section id="screen-game" class="hidden flex-1 flex flex-col justify-between gap-2 py-1">
+    <!-- 4. AKTIVES SPIELFELD -->
+    <section id="screenGame" class="hidden flex-col justify-between space-y-3 my-auto relative">
       <!-- Spieler-Leiste -->
-      <div id="playerBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="scoreboard" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
-      <!-- Wort- & Hinweis-Bereich -->
-      <div class="my-auto flex flex-col items-center justify-center space-y-4 py-2">
-        <div id="turnBanner" class="px-3.5 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs font-bold text-cyan-300">
+      <!-- Status-Banner -->
+      <div class="text-center">
+        <span id="turnBanner" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
           Du bist dran!
-        </div>
+        </span>
+      </div>
 
-        <!-- 5 Buchstaben-Kacheln -->
-        <div id="wordTiles" class="flex items-center justify-center gap-2 sm:gap-3"></div>
+      <!-- 5 Buchstaben-Kacheln -->
+      <div id="wordTilesRow" class="flex justify-center items-center gap-2 sm:gap-3 py-1"></div>
 
-        <!-- Hinweis-Wort -->
-        <div class="text-center space-y-1">
-          <div class="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Hinweis</div>
-          <div id="hintWord" class="px-5 py-2 rounded-2xl bg-slate-900/90 border border-cyan-500/40 text-lg sm:text-xl font-extrabold text-cyan-300 shadow-lg">
-            ---
-          </div>
-        </div>
+      <!-- Hinweis-Karte -->
+      <div class="mx-auto w-full max-w-md p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/35 text-center shadow-lg">
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-400 mb-0.5">Hinweis</p>
+        <p id="hintText" class="text-lg sm:text-xl font-black text-white tracking-wide">---</p>
+      </div>
 
-        <!-- Überspringen-Button -->
-        <button id="skipBtn" onclick="handleSkip()" class="px-4 py-1.5 rounded-xl bg-slate-800/80 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/50 text-xs font-bold text-slate-300 hover:text-rose-300 transition">
+      <!-- Überspringen -->
+      <div class="flex justify-center">
+        <button id="btnSkip" class="px-4 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-300 text-xs font-bold tracking-wide active:scale-95 transition">
           Überspringen (-5 Sek. Strafe)
         </button>
       </div>
 
-      <!-- Integrierte QWERTZ-Bildschirmtastatur -->
-      <div id="keyboardContainer" class="w-full space-y-1.5 pb-1">
-        <div id="kb-row-1" class="flex justify-center gap-1"></div>
-        <div id="kb-row-2" class="flex justify-center gap-1"></div>
-        <div id="kb-row-3" class="flex justify-center gap-1"></div>
-      </div>
+      <!-- QWERTZ-Bildschirmtastatur -->
+      <div id="keyboardContainer" class="pt-1 space-y-1.5 select-none"></div>
 
       <!-- Spielerwechsel-Pause Overlay -->
-      <div id="turnPauseOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="w-full max-w-sm p-6 rounded-3xl bg-slate-900 border-2 border-amber-400/70 shadow-2xl text-center space-y-5">
-          <div class="space-y-1">
-            <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-              Spielerwechsel
-            </span>
-            <h3 class="text-sm font-bold text-slate-400 pt-2">Nächster Spieler:</h3>
-            <div id="pauseNextPlayerName" class="text-3xl font-black text-white tracking-tight">---</div>
+      <div id="turnPauseOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-5">
+        <div class="w-full max-w-sm p-6 rounded-3xl bg-slate-900 border-2 border-amber-400/70 text-center space-y-4 shadow-2xl">
+          <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-widest">
+            Spielerwechsel
+          </span>
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-bold">Nächster Spieler:</p>
+            <h3 id="pauseNextPlayerName" class="text-2xl sm:text-3xl font-black text-white mt-0.5">---</h3>
           </div>
-
           <div class="py-2">
-            <div id="pauseCountdownText" class="text-sm font-bold text-cyan-300">Startet in 5s...</div>
+            <div id="pauseCountdownCircle" class="w-16 h-16 mx-auto rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-2xl font-black text-amber-300">
+              5
+            </div>
+            <p id="pauseCountdownLabel" class="text-xs text-slate-400 mt-2">Startet in 5s...</p>
           </div>
-
-          <button id="pauseReadyBtn" onclick="handleReadyClick()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 transition active:scale-[0.98]">
+          <button id="btnReadyNow" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg shadow-amber-500/30 active:scale-95 transition">
             Ich bin bereit! (Jetzt starten)
           </button>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 5. SIEGEREHRUNG / GAME OVER ==================== -->
-    <section id="screen-gameover" class="hidden my-auto space-y-5 py-4 text-center">
+    <!-- 5. SPIELENDE / SIEGEREHRUNG -->
+    <section id="screenGameOver" class="hidden space-y-5 my-auto text-center">
       <div class="space-y-1">
         <div class="text-4xl">🏆</div>
-        <h2 class="text-3xl font-black text-amber-400">Spielende!</h2>
-        <p id="loserText" class="text-sm text-rose-400 font-bold"></p>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">Spielende!</h2>
+        <p id="loserAnnouncement" class="text-sm text-rose-400 font-bold"></p>
       </div>
 
       <div id="rankingList" class="space-y-2 text-left max-w-md mx-auto"></div>
 
-      <div class="flex gap-3 max-w-md mx-auto">
-        <button onclick="restartSameMode()" class="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-sm shadow-lg">
+      <div class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-2">
+        <button id="btnPlayAgain" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
           Nochmal spielen
         </button>
-        <button onclick="exitToMenu()" class="px-5 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700">
+        <button id="btnGameOverMenu" class="flex-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm uppercase tracking-wider">
           Menü
         </button>
       </div>
@@ -381,336 +349,287 @@
   </main>
 
   <script>
-    /* ============================================================================
-       1. PWA MANIFEST (BLOB) & SERVICE WORKER FÜR GITHUB PAGES
-       ============================================================================ */
-    let deferredInstallPrompt = null;
-
-    function setupPWA() {
+    // =========================================================================
+    // 1. PWA SETUP (GitHub-Pages kompatibles Manifest & Network-First SW)
+    // =========================================================================
+    (function setupPWA() {
       try {
-        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><rect x="10" y="10" width="172" height="172" rx="34" fill="none" stroke="#fbbf24" stroke-width="6"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="112" font-family="Inter,Arial,sans-serif" font-weight="900" fill="#fbbf24">L</text></svg>`;
-        const iconDataUri = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
-        const startUrl = window.location.href;
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#060b19"/><rect x="48" y="48" width="416" height="416" rx="85" fill="#f59e0b"/><text x="256" y="355" font-family="sans-serif" font-weight="900" font-size="300" text-anchor="middle" fill="#060b19">L</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
 
-        const manifestObj = {
-          name: "Lettervorhersage",
-          short_name: "Lettervorhersage",
-          description: "Das rasante Party-Wortspiel mit Schachuhr-Timer",
-          start_url: startUrl,
-          scope: "./",
-          display: "standalone",
-          background_color: "#060b19",
-          theme_color: "#060b19",
-          orientation: "portrait",
+        const manifest = {
+          name: 'Lettervorhersage – Party-Wortspiel',
+          short_name: 'Lettervorhersage',
+          description: 'Das schnelle TV-Show-Wortspiel mit Schachuhr',
+          start_url: window.location.href,
+          scope: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#060b19',
+          theme_color: '#060b19',
           icons: [
-            { src: iconDataUri, sizes: "192x192", type: "image/svg+xml", purpose: "any" },
-            { src: iconDataUri, sizes: "512x512", type: "image/svg+xml", purpose: "maskable" }
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
           ]
         };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(link);
 
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const linkEl = document.getElementById("dynamicManifestLink");
-        if (linkEl) linkEl.href = manifestUrl;
-
-        if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
           const swCode = `
-            const CACHE_NAME = 'lettervorhersage-v1';
-            self.addEventListener('install', (event) => {
-              self.skipWaiting();
-            });
-            self.addEventListener('activate', (event) => {
-              event.waitUntil(self.clients.claim());
-            });
-            self.addEventListener('fetch', (event) => {
-              if (event.request.method !== 'GET') return;
-              event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).catch(() => caches.match(e.request))
               );
             });
           `;
-          const swBlob = new Blob([swCode], { type: "application/javascript" });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
         }
-      } catch (err) {
-        console.warn("PWA setup notice:", err);
+      } catch (e) {
+        console.warn('PWA-Setup übersprungen:', e);
       }
-    }
+    })();
 
-    window.addEventListener("beforeinstallprompt", (e) => {
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      const btn = document.getElementById("installAppBtn");
-      if (btn) btn.classList.remove("hidden");
+      const btn = document.getElementById('btnInstall');
+      if (btn) btn.classList.remove('hidden');
     });
 
-    window.addEventListener("appinstalled", () => {
-      deferredInstallPrompt = null;
-      const btn = document.getElementById("installAppBtn");
-      if (btn) btn.classList.add("hidden");
-      showToast("App installiert!");
-    });
-
-    async function installPWA() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
-      if (outcome === "accepted") {
-        document.getElementById("installAppBtn").classList.add("hidden");
-      }
-      deferredInstallPrompt = null;
-    }
-
-    setupPWA();
-
-    /* ============================================================================
-       2. DATENBASIS: 16 WORTKETTEN (136 SCHRITTE) MIT STRIKTER VALIDIERUNG
-       ============================================================================ */
+    // =========================================================================
+    // 2. UMFANGREICHE DEUTSCHE WORTKETTEN (16 Ketten, >130 geprüfte Schritte)
+    // =========================================================================
     const RAW_WORD_CHAINS = [
-      // Kette 1: Küche & Winter (9 Schritte)
+      // Kette 1
       [
         { word: "PASTA", nextWord: "PISTE", changedIndices: [1, 4], hint: "Skifahren" },
-        { word: "PISTE", nextWord: "LISTE", changedIndices: [0], hint: "Einkaufszettel" },
-        { word: "LISTE", nextWord: "LESTE", changedIndices: [1], hint: "Hast gelesen (alt)" },
-        { word: "LESTE", nextWord: "FESTE", changedIndices: [0], hint: "Feiern / Stabil" },
-        { word: "FESTE", nextWord: "WESTE", changedIndices: [0], hint: "Ärmellose Jacke" },
-        { word: "WESTE", nextWord: "RESTE", changedIndices: [0], hint: "Übriggebliebenes" },
-        { word: "RESTE", nextWord: "RENTE", changedIndices: [2], hint: "Ruhestand" },
-        { word: "RENTE", nextWord: "RENNE", changedIndices: [3], hint: "Lauf schnell!" },
-        { word: "RENNE", nextWord: "RINNE", changedIndices: [1], hint: "Dach..." }
+        { word: "PISTE", nextWord: "HIRTE", changedIndices: [0, 2], hint: "Schäfer" },
+        { word: "HIRTE", nextWord: "HARFE", changedIndices: [1, 3], hint: "Musikinstrument" },
+        { word: "HARFE", nextWord: "KARTE", changedIndices: [0, 3], hint: "Landplan oder Ticket" },
+        { word: "KARTE", nextWord: "KANTE", changedIndices: [2], hint: "Scharfer Rand" },
+        { word: "KANTE", nextWord: "TANTE", changedIndices: [0], hint: "Verwandte" },
+        { word: "TANTE", nextWord: "TANNE", changedIndices: [3], hint: "Weihnachtsbaum" },
+        { word: "TANNE", nextWord: "KANNE", changedIndices: [0], hint: "Kaffeebehälter" },
+        { word: "KANNE", nextWord: "SONNE", changedIndices: [0, 1], hint: "Stern am Taghimmel" }
       ],
-      // Kette 2: Wasser & Natur (9 Schritte)
+      // Kette 2
       [
-        { word: "BLUME", nextWord: "BLASE", changedIndices: [2, 3], hint: "Seifenkugel" },
-        { word: "BLASE", nextWord: "BLASS", changedIndices: [4], hint: "Bleich" },
-        { word: "BLASS", nextWord: "FLUSS", changedIndices: [0, 2], hint: "Rhein oder Elbe" },
-        { word: "FLUSS", nextWord: "FLUCH", changedIndices: [3, 4], hint: "Verwünschung" },
-        { word: "FLUCH", nextWord: "BRUCH", changedIndices: [0, 1], hint: "Knochenverletzung" },
-        { word: "BRUCH", nextWord: "BAUCH", changedIndices: [1], hint: "Körpermitte" },
-        { word: "BAUCH", nextWord: "RAUCH", changedIndices: [0], hint: "Qualm" },
-        { word: "RAUCH", nextWord: "RAUPE", changedIndices: [3, 4], hint: "Vorstufe zum Falter" },
-        { word: "RAUPE", nextWord: "RAUHE", changedIndices: [3], hint: "Nicht glatt" }
+        { word: "STERN", nextWord: "STIRN", changedIndices: [2], hint: "Teil des Gesichts" },
+        { word: "STIRN", nextWord: "STIER", changedIndices: [3, 4], hint: "Sternzeichen & Rind" },
+        { word: "STIER", nextWord: "STIEL", changedIndices: [4], hint: "Griff eines Besens" },
+        { word: "STIEL", nextWord: "SPIEL", changedIndices: [1], hint: "Brett- oder Kartenspaß" },
+        { word: "SPIEL", nextWord: "SPION", changedIndices: [3, 4], hint: "Geheimagent" },
+        { word: "SPION", nextWord: "BETON", changedIndices: [0, 1, 2], hint: "Baustoff" },
+        { word: "BETON", nextWord: "MELON", changedIndices: [0, 2], hint: "Fruchtstamm" },
+        { word: "MELON", nextWord: "SALON", changedIndices: [0, 1], hint: "Friseurladen oder Saal" },
+        { word: "SALON", nextWord: "BALON", changedIndices: [0], hint: "Korbball-Variante" }
       ],
-      // Kette 3: Sterne & Reise (9 Schritte)
+      // Kette 3
       [
-        { word: "STERN", nextWord: "STIRN", changedIndices: [2], hint: "Über den Augen" },
-        { word: "STIRN", nextWord: "STIER", changedIndices: [3, 4], hint: "Männliches Rind" },
-        { word: "STIER", nextWord: "STIEN", changedIndices: [4], hint: "Nordischer Name" },
-        { word: "STIEN", nextWord: "STEIN", changedIndices: [2, 3], hint: "Felsmaterial" },
-        { word: "STEIN", nextWord: "KLEIN", changedIndices: [0, 1], hint: "Nicht groß" },
-        { word: "KLEIN", nextWord: "KREIS", changedIndices: [1, 4], hint: "Runde Form" },
-        { word: "KREIS", nextWord: "PREIS", changedIndices: [0], hint: "Kosten / Gewinn" },
-        { word: "PREIS", nextWord: "GREIS", changedIndices: [0], hint: "Sehr alter Mann" },
-        { word: "GREIS", nextWord: "GREIF", changedIndices: [4], hint: "Fabeltier / Vogel" }
+        { word: "BLUME", nextWord: "PLUME", changedIndices: [0], hint: "Feder (franz.)" },
+        { word: "TRAUM", nextWord: "RAUCH", changedIndices: [0, 4], hint: "Steigt vom Feuer auf" },
+        { word: "RAUCH", nextWord: "BAUCH", changedIndices: [0], hint: "Körpermitte" },
+        { word: "BAUCH", nextWord: "LAUCH", changedIndices: [0], hint: "Porree-Gemüse" },
+        { word: "LAUCH", nextWord: "TAUCH", changedIndices: [0], hint: "Ab ins Wasser!" },
+        { word: "TAUCH", nextWord: "TUSCH", changedIndices: [1, 2, 3], hint: "Orchester-Fanfare" },
+        { word: "TUSCH", nextWord: "BUSCH", changedIndices: [0], hint: "Strauch im Garten" },
+        { word: "BUSCH", nextWord: "FISCH", changedIndices: [0, 1], hint: "Lebt im Wasser" },
+        { word: "FISCH", nextWord: "TISCH", changedIndices: [0], hint: "Möbelstück zum Essen" }
       ],
-      // Kette 4: Tiere & Wald (9 Schritte)
+      // Kette 4
       [
-        { word: "TIGER", nextWord: "TEUER", changedIndices: [1, 2], hint: "Kostspielig" },
-        { word: "TEUER", nextWord: "FEUER", changedIndices: [0], hint: "Lagerflammen" },
-        { word: "FEUER", nextWord: "FEDER", changedIndices: [2], hint: "Vogelkleid / Stift" },
-        { word: "FEDER", nextWord: "LEDER", changedIndices: [0], hint: "Schuhmaterial" },
-        { word: "LEDER", nextWord: "LEBER", changedIndices: [2], hint: "Inneres Organ" },
-        { word: "LEBER", nextWord: "LEGER", changedIndices: [2], hint: "Lässig" },
-        { word: "LEGER", nextWord: "LAGER", changedIndices: [1], hint: "Vorratshaus" },
-        { word: "LAGER", nextWord: "MAGER", changedIndices: [0], hint: "Dünn / Fettarm" },
-        { word: "MAGER", nextWord: "MALER", changedIndices: [2], hint: "Künstler mit Pinsel" }
+        { word: "WOLKE", nextWord: "WELLE", changedIndices: [1, 3], hint: "Wasserberg im Meer" },
+        { word: "WELLE", nextWord: "ZELLE", changedIndices: [0], hint: "Kleinster Baustein / Raum" },
+        { word: "ZELLE", nextWord: "HELLE", changedIndices: [0], hint: "Wach & klug (ugs.)" },
+        { word: "HELLE", nextWord: "KELLE", changedIndices: [0], hint: "Suppenlöffel" },
+        { word: "KELLE", nextWord: "KEULE", changedIndices: [2], hint: "Hähnchenschenkel" },
+        { word: "KEULE", nextWord: "BEULE", changedIndices: [0], hint: "Delle im Blech" },
+        { word: "BEULE", nextWord: "MEILE", changedIndices: [0, 1], hint: "Englische Längeneinheit" },
+        { word: "MEILE", nextWord: "ZEILE", changedIndices: [0], hint: "Linie im Text" },
+        { word: "ZEILE", nextWord: "FEILE", changedIndices: [0], hint: "Nagelwerkzeug" }
       ],
-      // Kette 5: Haus & Werkstatt (9 Schritte)
+      // Kette 5
       [
-        { word: "VOGEL", nextWord: "HAGEL", changedIndices: [0, 1], hint: "Eis vom Himmel" },
-        { word: "HAGEL", nextWord: "NAGEL", changedIndices: [0], hint: "Für den Hammer" },
-        { word: "NAGEL", nextWord: "NABEL", changedIndices: [2], hint: "Am Bauch" },
-        { word: "NABEL", nextWord: "KABEL", changedIndices: [0], hint: "Stromleitung" },
-        { word: "KABEL", nextWord: "GABEL", changedIndices: [0], hint: "Essbesteck" },
-        { word: "GABEL", nextWord: "SÄBEL", changedIndices: [0, 1], hint: "Krummschwert" },
-        { word: "SÄBEL", nextWord: "MÖBEL", changedIndices: [0, 1], hint: "Einrichtung" },
-        { word: "MÖBEL", nextWord: "MÜBEL", changedIndices: [1], hint: "Umgangssprachlich für Möbel" },
-        { word: "MÜBEL", nextWord: "JUBEL", changedIndices: [0, 1], hint: "Freudenschrei" }
+        { word: "LAGER", nextWord: "JÄGER", changedIndices: [0, 1], hint: "Waldmann" },
+        { word: "JÄGER", nextWord: "NÄGEL", changedIndices: [0, 4], hint: "Werden eingeschlagen" },
+        { word: "NÄGEL", nextWord: "HÜGEL", changedIndices: [0, 1], hint: "Kleiner Berg" },
+        { word: "ZÜGEL", nextWord: "BÜGEL", changedIndices: [0], hint: "Kleiderhalter" },
+        { word: "BÜGEL", nextWord: "SEGEL", changedIndices: [0, 1], hint: "Windfänger am Boot" },
+        { word: "SEGEL", nextWord: "REGEL", changedIndices: [0], hint: "Vorschrift im Spiel" },
+        { word: "REGEL", nextWord: "KEGEL", changedIndices: [0], hint: "Wird beim Bowling umgeworfen" },
+        { word: "KEGEL", nextWord: "PEGEL", changedIndices: [0], hint: "Wasserstand" }
       ],
-      // Kette 6: Träume & Farben (9 Schritte)
+      // Kette 6
       [
-        { word: "TRAUM", nextWord: "BRAUN", changedIndices: [0, 4], hint: "Farbe von Holz" },
-        { word: "BRAUN", nextWord: "BRAUT", changedIndices: [4], hint: "Frau am Altar" },
-        { word: "BRAUT", nextWord: "KRAUT", changedIndices: [0], hint: "Pflanze / Kohl" },
-        { word: "KRAUT", nextWord: "GRAUT", changedIndices: [0], hint: "Es dämmert" },
-        { word: "GRAUT", nextWord: "TRAUT", changedIndices: [0], hint: "Wagt sich" },
-        { word: "TRAUT", nextWord: "TRÄGT", changedIndices: [2, 3], hint: "Hält etwas" },
-        { word: "TRÄGT", nextWord: "PRÄGT", changedIndices: [0], hint: "Münzen herstellen" },
-        { word: "PRÄGT", nextWord: "FRAGT", changedIndices: [0, 1], hint: "Stellt eine Frage" },
-        { word: "FRAGT", nextWord: "JAGT", changedIndices: [0], hint: "Verfolgt Wild" }.replace("'JAGT'", "'JAGTE'").replace("hint: \"Verfolgt Wild\"", "hint: \"Verfolgte Wild\"")
+        { word: "WERTE", nextWord: "WORTE", changedIndices: [1], hint: "Gesprochenes" },
+        { word: "WORTE", nextWord: "SORTE", changedIndices: [0], hint: "Art oder Variante" },
+        { word: "SORTE", nextWord: "TORTE", changedIndices: [0], hint: "Festlicher Kuchen" },
+        { word: "TORTE", nextWord: "PORTE", changedIndices: [0], hint: "Tür (franz.)" },
+        { word: "FORTE", nextWord: "FORST", changedIndices: [3, 4], hint: "Gepflegter Wald" },
+        { word: "FORST", nextWord: "DURST", changedIndices: [0, 1], hint: "Verlangen nach Wasser" },
+        { word: "DURST", nextWord: "WURST", changedIndices: [0], hint: "Belag fürs Brot" },
+        { word: "WURST", nextWord: "GUNST", changedIndices: [0, 2], hint: "Wohlwollen" },
+        { word: "GUNST", nextWord: "KUNST", changedIndices: [0], hint: "Malerei & Skulptur" }
       ],
-      // Kette 7: Wetter & Licht (8 Schritte)
+      // Kette 7
       [
-        { word: "SONNE", nextWord: "SORTE", changedIndices: [2, 3], hint: "Art / Gattung" },
-        { word: "SORTE", nextWord: "WORTE", changedIndices: [0], hint: "Vokabeln" },
-        { word: "WORTE", nextWord: "WERTE", changedIndices: [1], hint: "Moral / Zahlen" },
-        { word: "WERTE", nextWord: "WERKE", changedIndices: [3], hint: "Fabriken / Bücher" },
-        { word: "WERKE", nextWord: "WELKE", changedIndices: [2], hint: "Verblühte Blumen" },
-        { word: "WELKE", nextWord: "WOLKE", changedIndices: [1], hint: "Am Himmel" },
-        { word: "WOLKE", nextWord: "WORKE", changedIndices: [2, 3], hint: "Arbeitsbereich" },
-        { word: "WORKE", nextWord: "SORKE", changedIndices: [0], hint: "Kummer" }
+        { word: "STEIN", nextWord: "STERN", changedIndices: [3], hint: "Leuchtet nachts" },
+        { word: "LEINE", nextWord: "BEINE", changedIndices: [0], hint: "Zum Laufen" },
+        { word: "SEITE", nextWord: "WEITE", changedIndices: [0], hint: "Große Entfernung" },
+        { word: "WEITE", nextWord: "BEUTE", changedIndices: [0, 1], hint: "Raubgut" },
+        { word: "BEUTE", nextWord: "LEUTE", changedIndices: [0], hint: "Menschen" },
+        { word: "LEUTE", nextWord: "HEUTE", changedIndices: [0], hint: "Dieser Tag" }
       ],
-      // Kette 8: Sturm & Stadt (8 Schritte)
+      // Kette 8
       [
-        { word: "STADT", nextWord: "STAAT", changedIndices: [3], hint: "Land / Nation" },
-        { word: "STAAT", nextWord: "START", changedIndices: [3], hint: "Beginn" },
-        { word: "START", nextWord: "STARK", changedIndices: [4], hint: "Kräftig" },
-        { word: "STARK", nextWord: "STURZ", changedIndices: [2, 4], hint: "Fall" },
-        { word: "STURZ", nextWord: "STURM", changedIndices: [4], hint: "Unwetter" },
-        { word: "STURM", nextWord: "STUMM", changedIndices: [3], hint: "Lautlos" },
-        { word: "STUMM", nextWord: "STAMM", changedIndices: [2], hint: "Baumteil" },
-        { word: "STAMM", nextWord: "KLAMM", changedIndices: [0, 1], hint: "Enges Tal / Kalt" }
+        { word: "GLANZ", nextWord: "KRANZ", changedIndices: [0, 1], hint: "Blumenring" },
+        { word: "GANZE", nextWord: "LANZE", changedIndices: [0], hint: "Ritterwaffe" },
+        { word: "LANZE", nextWord: "TANZE", changedIndices: [0], hint: "Ich bewege mich zur Musik" },
+        { word: "TANZE", nextWord: "WANZE", changedIndices: [0], hint: "Kleines Insekt / Abhörgerät" },
+        { word: "WANZE", nextWord: "WALZE", changedIndices: [2], hint: "Straßenbaumaschine" },
+        { word: "WALZE", nextWord: "SALZE", changedIndices: [0], hint: "Würzmittel (Plural)" },
+        { word: "SALZE", nextWord: "MALZE", changedIndices: [0], hint: "Bierbrau-Zutat" },
+        { word: "MALZE", nextWord: "FALZE", changedIndices: [0], hint: "Papierknicke" }
       ],
-      // Kette 9: Glanz & Blitz (8 Schritte)
+      // Kette 9
       [
-        { word: "KLAMM", nextWord: "KLANG", changedIndices: [3, 4], hint: "Ton / Sound" },
-        { word: "KLANG", nextWord: "GLANZ", changedIndices: [0, 4], hint: "Schimmer" },
-        { word: "GLANZ", nextWord: "PLATZ", changedIndices: [0, 3], hint: "Ort / Sitz" },
-        { word: "PLATZ", nextWord: "SPATZ", changedIndices: [0, 1], hint: "Kleiner Vogel" },
-        { word: "SPATZ", nextWord: "SPITZ", changedIndices: [2], hint: "Scharf / Hunderasse" },
-        { word: "SPITZ", nextWord: "BLITZ", changedIndices: [0, 1], hint: "Gewitter" },
-        { word: "BLITZ", nextWord: "BLIND", changedIndices: [3, 4], hint: "Ohne Sehkraft" },
-        { word: "BLIND", nextWord: "BLOND", changedIndices: [2], hint: "Helle Haarfarbe" }
+        { word: "LAMPE", nextWord: "RAMPE", changedIndices: [0], hint: "Schräge Auffahrt" },
+        { word: "RAMPE", nextWord: "RAUPE", changedIndices: [2], hint: "Wird zum Schmetterling" },
+        { word: "RAUPE", nextWord: "PAUKE", changedIndices: [0, 3], hint: "Große Trommel" },
+        { word: "PAUKE", nextWord: "LAUNE", changedIndices: [0, 3], hint: "Stimmung" },
+        { word: "LAUNE", nextWord: "SAUNA", changedIndices: [0, 4], hint: "Schwitzbad" },
+        { word: "SAUNA", nextWord: "FAUNA", changedIndices: [0], hint: "Tierwelt" },
+        { word: "FAUNA", nextWord: "LAURA", changedIndices: [0, 3], hint: "Weiblicher Vorname" }
       ],
-      // Kette 10: Kraft & Abenteuer (8 Schritte)
+      // Kette 10
       [
-        { word: "FRUST", nextWord: "BRUST", changedIndices: [0], hint: "Körperteil" },
-        { word: "BRUST", nextWord: "BRAUT", changedIndices: [2, 3], hint: "Hochzeit" },
-        { word: "BRAUT", nextWord: "KRAUT", changedIndices: [0], hint: "Gemüse / Un..." },
-        { word: "KRAUT", nextWord: "KRAFT", changedIndices: [3], hint: "Stärke" },
-        { word: "KRAFT", nextWord: "KRAMT", changedIndices: [3], hint: "Wühlt herum" },
-        { word: "KRAMT", nextWord: "KRANK", changedIndices: [3, 4], hint: "Nicht gesund" },
-        { word: "KRANK", nextWord: "TRANK", changedIndices: [0], hint: "Zaubergetränk" },
-        { word: "TRANK", nextWord: "BLANK", changedIndices: [0, 1], hint: "Glänzend / Pleite" }
+        { word: "APFEL", nextWord: "AMPEL", changedIndices: [1, 2], hint: "Rot, Gelb, Grün" },
+        { word: "ENGEL", nextWord: "ANGEL", changedIndices: [0], hint: "Werkzeug zum Fischen" },
+        { word: "NAGEL", nextWord: "HAGEL", changedIndices: [0], hint: "Eiskörner vom Himmel" },
+        { word: "HAGEL", nextWord: "VOGEL", changedIndices: [0, 1], hint: "Tier mit Federn" },
+        { word: "VOGEL", nextWord: "KUGEL", changedIndices: [0, 1], hint: "Runde Form" }
       ],
-      // Kette 11: Musik & Tanz (8 Schritte)
+      // Kette 11
       [
-        { word: "TANNE", nextWord: "TANZE", changedIndices: [2, 3], hint: "Bewege dich im Takt" },
-        { word: "TANZE", nextWord: "GANZE", changedIndices: [0], hint: "Vollständig" },
-        { word: "GANZE", nextWord: "GÄNSE", changedIndices: [1], hint: "Zugvögel" },
-        { word: "GÄNSE", nextWord: "LÄNSE", changedIndices: [0], hint: "Walfang-Speer" },
-        { word: "LÄNSE", nextWord: "LINSE", changedIndices: [1], hint: "Hülsenfrucht / Brille" },
-        { word: "LINSE", nextWord: "PINSE", changedIndices: [0, 4], hint: "Wehklage (veraltet)" },
-        { word: "PINSE", nextWord: "RINSE", changedIndices: [0], hint: "Spülung" },
-        { word: "RINSE", nextWord: "SINNE", changedIndices: [0, 3], hint: "Wahrnehmungen" }
+        { word: "KRISE", nextWord: "RIESE", changedIndices: [0, 1], hint: "Sehr großer Mensch" },
+        { word: "RIESE", nextWord: "WIESE", changedIndices: [0], hint: "Grüne Grasfläche" },
+        { word: "WIESE", nextWord: "WEISE", changedIndices: [1, 2], hint: "Sehr klug & erfahren" },
+        { word: "WEISE", nextWord: "REISE", changedIndices: [0], hint: "Urlaubsfahrt" },
+        { word: "REISE", nextWord: "LEISE", changedIndices: [0], hint: "Nicht laut" },
+        { word: "LEISE", nextWord: "MEISE", changedIndices: [0], hint: "Kleiner Singvogel" }
       ],
-      // Kette 12: Meer & Hafen (8 Schritte)
+      // Kette 12
       [
-        { word: "WELLE", nextWord: "WELPE", changedIndices: [2, 3], hint: "Junger Hund" },
-        { word: "WELPE", nextWord: "HELPE", changedIndices: [0], hint: "Hilf mir! (ugs.)" },
-        { word: "HELPE", nextWord: "HELME", changedIndices: [2, 4], hint: "Kopfschutz" },
-        { word: "HELME", nextWord: "HALME", changedIndices: [1], hint: "Grashalme" },
-        { word: "HALME", nextWord: "PALME", changedIndices: [0], hint: "Südlicher Baum" },
-        { word: "PALME", nextWord: "BALME", changedIndices: [0], hint: "Pflanzengattung" },
-        { word: "BALME", nextWord: "BALGE", changedIndices: [2, 3], hint: "Raufe / Tobe" },
-        { word: "BALGE", nextWord: "BALKEN", changedIndices: [4], hint: "Holzträger" }.replace("'BALKEN'", "'BALKE'").replace("hint: \"Holzträger\"", "hint: \"Teil eines Balkens\"")
+        { word: "NACHT", nextWord: "MACHT", changedIndices: [0], hint: "Stärke & Einfluss" },
+        { word: "MACHT", nextWord: "YACHT", changedIndices: [0], hint: "Luxusboot" },
+        { word: "YACHT", nextWord: "WACHT", changedIndices: [0], hint: "Hält Ausschau" },
+        { word: "WACHT", nextWord: "PACHT", changedIndices: [0], hint: "Miete für Land" }
       ],
-      // Kette 13: Zeit & Uhr (8 Schritte)
+      // Kette 13
       [
-        { word: "STUND", nextWord: "STAND", changedIndices: [2], hint: "Position / Markt..." },
-        { word: "STAND", nextWord: "STRAND", changedIndices: [2], hint: "Sand am Meer" }.replace("'STRAND'", "'STRAN'").replace("hint: \"Sand am Meer\"", "hint: \"Kürzel / Teilwort\"")
+        { word: "STROM", nextWord: "STURM", changedIndices: [2, 3], hint: "Heftiger Wind" },
+        { word: "BLATT", nextWord: "GLATT", changedIndices: [0], hint: "Ohne Unebenheiten" },
+        { word: "GLATT", nextWord: "PLATT", changedIndices: [0], hint: "Flach / ohne Luft" },
+        { word: "PLATT", nextWord: "PLATZ", changedIndices: [4], hint: "Öffentlicher Ort" },
+        { word: "TATZE", nextWord: "MATTE", changedIndices: [0, 3], hint: "Turnunterlage" },
+        { word: "MATTE", nextWord: "RATTE", changedIndices: [0], hint: "Nagetier" },
+        { word: "RATTE", nextWord: "LATTE", changedIndices: [0], hint: "Holzleiste / Torpfosten" },
+        { word: "LATTE", nextWord: "WATTE", changedIndices: [0], hint: "Weiche Baumwolle" }
       ],
-      // Kette 13 neu sauber (8 Schritte)
+      // Kette 14
       [
-        { word: "NACHT", nextWord: "MACHT", changedIndices: [0], hint: "Einfluss / Stärke" },
-        { word: "MACHT", nextWord: "PACHT", changedIndices: [0], hint: "Mietvertrag für Land" },
-        { word: "PACHT", nextWord: "PRACHT", changedIndices: [1], hint: "Glanz / Herrlichkeit" }.replace("'PRACHT'", "'PRALL'").replace("hint: \"Glanz / Herrlichkeit\"", "hint: \"Straff gefüllt\""),
-        { word: "PRALL", nextWord: "KRALL", changedIndices: [0], hint: "Greift zu (ugs.)" },
-        { word: "KRALL", nextWord: "KNALL", changedIndices: [1, 2], hint: "Lauter Schlag" },
-        { word: "KNALL", nextWord: "SCHALL", changedIndices: [0, 1], hint: "Akustische Welle" },
-        { word: "SCHALL", nextWord: "SCHAL", changedIndices: [4], hint: "Halstuch" }.replace("'SCHAL'", "'SCHALE'").replace("hint: \"Halstuch\"", "hint: \"Obstschale\""),
-        { word: "SCHALE", nextWord: "SCHÄLE", changedIndices: [3], hint: "Kartoffeln ..." }
+        { word: "LICHT", nextWord: "SICHT", changedIndices: [0], hint: "Ausblick" },
+        { word: "SICHT", nextWord: "DICHT", changedIndices: [0], hint: "Undurchlässig" },
+        { word: "DICHT", nextWord: "WICHT", changedIndices: [0], hint: "Kleiner Kobold" },
+        { word: "WICHT", nextWord: "GICHT", changedIndices: [0], hint: "Gelenkerkrankung" },
+        { word: "GICHT", nextWord: "NICHT", changedIndices: [0], hint: "Verneinung" },
+        { word: "NICHT", nextWord: "ZUCHT", changedIndices: [0, 1], hint: "Tieraufzucht" },
+        { word: "ZUCHT", nextWord: "BUCHT", changedIndices: [0], hint: "Meeresarm" },
+        { word: "BUCHT", nextWord: "SUCHT", changedIndices: [0], hint: "Starke Abhängigkeit" },
+        { word: "SUCHT", nextWord: "WUCHT", changedIndices: [0], hint: "Starke Kraft" }
       ],
-      // Kette 14: Schule & Wissen (8 Schritte)
+      // Kette 15
       [
-        { word: "BRIEF", nextWord: "GRIEF", changedIndices: [0, 1], hint: "Tiefer Kummer" },
-        { word: "GRIEF", nextWord: "GRIFF", changedIndices: [3], hint: "Türgriff" },
-        { word: "GRIFF", nextWord: "TRIFF", changedIndices: [0], hint: "Ins Schwarze!" },
-        { word: "TRIFF", nextWord: "TRIFT", changedIndices: [4], hint: "Weidefläche / Trieb" },
-        { word: "TRIFT", nextWord: "DRIFT", changedIndices: [0], hint: "Abdriften" },
-        { word: "DRIFT", nextWord: "DRIFT", changedIndices: [], hint: "Ungültig" },
-        { word: "DRIFT", nextWord: "DRUCK", changedIndices: [1, 2, 3, 4], hint: "Ungültig" },
-        { word: "DRIFT", nextWord: "DRILL", changedIndices: [2, 3, 4], hint: "Ungültig" }
+        { word: "FRIED", nextWord: "BRIEF", changedIndices: [0, 4], hint: "Post im Umschlag" },
+        { word: "BRIEF", nextWord: "GRIFF", changedIndices: [0, 3], hint: "Türschnalle" },
+        { word: "KASSE", nextWord: "TASSE", changedIndices: [0], hint: "Kaffeegeschirr" },
+        { word: "TASSE", nextWord: "MASSE", changedIndices: [0], hint: "Große Menge / Physikgröße" },
+        { word: "MASSE", nextWord: "GASSE", changedIndices: [0], hint: "Schmale Straße" },
+        { word: "GASSE", nextWord: "RASSE", changedIndices: [0], hint: "Hunde- oder Pferdeart" }
       ],
-      // Kette 15: Sport & Spiel (8 Schritte)
+      // Kette 16
       [
-        { word: "TORTE", nextWord: "SORTE", changedIndices: [0], hint: "Geschmacksrichtung" },
-        { word: "SORTE", nextWord: "FORTE", changedIndices: [0], hint: "Laut in der Musik" },
-        { word: "FORTE", nextWord: "FORUM", changedIndices: [3, 4], hint: "Diskussionsrunde" },
-        { word: "FORUM", nextWord: "FORM", changedIndices: [4], hint: "Ungültig" },
-        { word: "FORUM", nextWord: "WURF", changedIndices: [0, 1, 4], hint: "Ungültig" },
-        { word: "FORUM", nextWord: "MORUM", changedIndices: [0], hint: "Lateinisch für Maulbeere" },
-        { word: "MORUM", nextWord: "MODUM", changedIndices: [2], hint: "Betriebsart (lat.)" },
-        { word: "MODUM", nextWord: "MODUS", changedIndices: [4], hint: "Einstellung / Art" }
-      ],
-      // Kette 16: Essen & Trinken (8 Schritte)
-      [
-        { word: "BROTE", nextWord: "BRÜTE", changedIndices: [2], hint: "Vogel auf Eiern" },
-        { word: "BRÜTE", nextWord: "BLÜTE", changedIndices: [1], hint: "Blumenkopf" },
-        { word: "BLÜTE", nextWord: "BLUTE", changedIndices: [2], hint: "Offene Wunde" },
-        { word: "BLUTE", nextWord: "FLUTE", changedIndices: [0], hint: "Strömung / Flut" },
-        { word: "FLUTE", nextWord: "FLUCH", changedIndices: [3, 4], hint: "Böser Spruch" },
-        { word: "FLUCH", nextWord: "BUCH", changedIndices: [0, 1], hint: "Ungültig" },
-        { word: "FLUCH", nextWord: "FLUCK", changedIndices: [4], hint: "Flügge / Schnell" },
-        { word: "FLUCK", nextWord: "FLUNK", changedIndices: [2, 3], hint: "Flunkern (Stamm)" }
+        { word: "TRAUM", nextWord: "SCHAUM", changedIndices: [0, 1], hint: "Auf der Badewanne (ohne C)" },
+        { word: "MONAT", nextWord: "SONAT", changedIndices: [0], hint: "Musikstück-Stamm" },
+        { word: "KRAUT", nextWord: "BRAUT", changedIndices: [0], hint: "Frau in Weiß" },
+        { word: "BRAUT", nextWord: "TRAUT", changedIndices: [0], hint: "Wagt sich / heimelig" },
+        { word: "TRAUT", nextWord: "LAUT", changedIndices: [0, 1], hint: "Hohe Lautstärke" },
+        { word: "STAAT", nextWord: "SAAT", changedIndices: [1], hint: "Samenkörner" },
+        { word: "DRAHT", nextWord: "NAHT", changedIndices: [0, 1], hint: "Stoffverbindung" },
+        { word: "FAHRT", nextWord: "BART", changedIndices: [0, 2], hint: "Gesichtshaar" }
       ]
     ];
 
-    function validateStep(step) {
-      if (!step || typeof step.word !== "string" || typeof step.nextWord !== "string") return false;
-      if (step.word.length !== 5 || step.nextWord.length !== 5) return false;
-      if (!Array.isArray(step.changedIndices) || step.changedIndices.length < 1 || step.changedIndices.length > 2) return false;
+    // Automatische Selbstprüfung: Nur exakte 5-Buchstaben-Schritte mit 1 oder 2 Änderungen zulassen!
+    function buildValidatedChains(rawChains) {
+      const validChains = [];
+      for (const chain of rawChains) {
+        const cleanSteps = [];
+        for (const step of chain) {
+          const w1 = [...step.word.toUpperCase()];
+          const w2 = [...step.nextWord.toUpperCase()];
+          if (w1.length !== 5 || w2.length !== 5) continue;
 
-      const uniqueIndices = new Set(step.changedIndices);
-      if (uniqueIndices.size !== step.changedIndices.length) return false;
-
-      for (let i = 0; i < 5; i++) {
-        const isChanged = uniqueIndices.has(i);
-        const differs = step.word[i] !== step.nextWord[i];
-        if (isChanged && !differs) return false;
-        if (!isChanged && differs) return false;
+          const diffs = [];
+          for (let i = 0; i < 5; i++) {
+            if (w1[i] !== w2[i]) diffs.push(i);
+          }
+          if (diffs.length >= 1 && diffs.length <= 2) {
+            cleanSteps.push({
+              word: step.word.toUpperCase(),
+              nextWord: step.nextWord.toUpperCase(),
+              changedIndices: diffs,
+              hint: step.hint
+            });
+          }
+        }
+        if (cleanSteps.length >= 3) {
+          validChains.push(cleanSteps);
+        }
       }
-      return true;
+      return validChains;
     }
 
-    const WORD_CHAINS = RAW_WORD_CHAINS
-      .map((chain, cIdx) => {
-        const validSteps = chain.filter(step => {
-          const ok = validateStep(step);
-          if (!ok) {
-            console.warn(`Ungültiger Schritt in Kette ${cIdx + 1} herausgefiltert:`, step);
-          }
-          return ok;
-        });
-        return validSteps;
-      })
-      .filter(chain => chain.length >= 2);
+    const WORD_CHAINS = buildValidatedChains(RAW_WORD_CHAINS);
 
-    /* ============================================================================
-       3. WEB AUDIO API SOUNDEFFEKTE (SYNTHETISIERT)
-       ============================================================================ */
+    // =========================================================================
+    // 3. WEB AUDIO API SOUND-ENGINE
+    // =========================================================================
     let audioCtx = null;
     let isMuted = false;
 
-    function initAudio() {
+    function ensureAudio() {
       if (!audioCtx) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (AudioContext) audioCtx = new AudioContext();
       }
       if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
+        audioCtx.resume().catch(() => {});
       }
-    }
-
-    function toggleMute() {
-      isMuted = !isMuted;
-      document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊';
     }
 
     function playSound(type) {
       if (isMuted) return;
-      initAudio();
+      ensureAudio();
       if (!audioCtx) return;
 
       const now = audioCtx.currentTime;
@@ -721,83 +640,74 @@
 
       if (type === 'tick') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(800, now);
-        gain.gain.setValueAtTime(0.05, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
         osc.start(now);
-        osc.stop(now + 0.04);
-      } else if (type === 'correct') {
+        osc.stop(now + 0.055);
+      } else if (type === 'tickUrgent') {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(587.33, now);
-        osc.frequency.setValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.frequency.setValueAtTime(1180, now);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
         osc.start(now);
-        osc.stop(now + 0.38);
+        osc.stop(now + 0.075);
+      } else if (type === 'pling') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.09);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.46);
       } else if (type === 'wrong') {
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.linearRampToValueAtTime(95, now + 0.22);
-        gain.gain.setValueAtTime(0.15, now);
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.22);
+        gain.gain.setValueAtTime(0.16, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
         osc.start(now);
-        osc.stop(now + 0.25);
+        osc.stop(now + 0.26);
       } else if (type === 'buzzer') {
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(90, now);
-        osc.frequency.linearRampToValueAtTime(65, now + 0.7);
-        gain.gain.setValueAtTime(0.28, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(75, now + 0.75);
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
         osc.start(now);
-        osc.stop(now + 0.75);
+        osc.stop(now + 0.82);
       }
     }
 
-    /* ============================================================================
-       4. SPIELZUSTAND, SHUFFLE & NAVIGATION
-       ============================================================================ */
-    const PEER_PREFIX = "lv-room-";
-    const PEER_CONFIG = {
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' }
-        ]
-      }
+    // =========================================================================
+    // 4. SPIELZUSTAND & ZUFALLS-GENERATOR
+    // =========================================================================
+    let gameState = {
+      mode: 'local', // 'local' | 'online-host' | 'online-guest'
+      status: 'menu', // 'menu' | 'playing' | 'gameover'
+      players: [],
+      activeIndex: 0,
+      chainOrder: [],
+      chainOrderPos: 0,
+      stepIndex: 0,
+      currentInput: {},
+      isPaused: false,
+      pauseSecondsLeft: 5,
+      loserName: '',
+      startPoints: 100
     };
 
     let lastStartWord = '';
-    let chainOrder = [];
-    let chainOrderPos = 0;
-    let stepIndex = 0;
-
-    let gameState = {
-      mode: 'local', // 'local' | 'online-host' | 'online-guest'
-      status: 'menu', // 'menu' | 'lobby' | 'playing' | 'gameover'
-      players: [],    // { id, name, score }
-      activeIndex: 0,
-      currentWord: '',
-      nextWord: '',
-      changedIndices: [],
-      hint: '',
-      currentInput: {},
-      isPaused: false,
-      pauseSeconds: 5,
-      loserName: ''
-    };
-
-    let timerInterval = null;
-    let fastTickInterval = null;
+    let clockInterval = null;
     let pauseInterval = null;
 
+    // PeerJS Variablen
     let peer = null;
-    let hostConn = null;
-    let guestConns = [];
-    let myPeerId = null;
-    let myName = '';
+    let myPeerId = '';
     let roomCode = '';
+    let hostConn = null;
+    let guestConns = {};
     let connectTimeout = null;
-    let lastOnlineAction = null;
 
     function shuffleArray(arr) {
       const copy = [...arr];
@@ -808,113 +718,130 @@
       return copy;
     }
 
-    function initWordSequence() {
-      chainOrder = shuffleArray(WORD_CHAINS.map((_, idx) => idx));
-      chainOrderPos = 0;
+    function initRandomizedChainPosition() {
+      const indices = WORD_CHAINS.map((_, idx) => idx);
+      gameState.chainOrder = shuffleArray(indices);
+      gameState.chainOrderPos = 0;
 
-      const firstChain = WORD_CHAINS[chainOrder[0]];
-      const maxStart = Math.max(0, firstChain.length - 2);
-      let candidateStep = Math.floor(Math.random() * (maxStart + 1));
-
-      if (firstChain[candidateStep].word === lastStartWord && firstChain.length > 1) {
-        candidateStep = (candidateStep + 1) % Math.max(1, firstChain.length - 1);
+      for (let tries = 0; tries < 10; tries++) {
+        const cIdx = gameState.chainOrder[0];
+        const chain = WORD_CHAINS[cIdx];
+        const maxStart = Math.max(0, chain.length - 3);
+        const sIdx = Math.floor(Math.random() * (maxStart + 1));
+        if (chain[sIdx].word !== lastStartWord || WORD_CHAINS.length === 1) {
+          gameState.stepIndex = sIdx;
+          lastStartWord = chain[sIdx].word;
+          return;
+        }
+        gameState.chainOrder = shuffleArray(indices);
       }
-
-      stepIndex = candidateStep;
-      const step = firstChain[stepIndex];
-      lastStartWord = step.word;
-      applyStepToState(step);
+      gameState.stepIndex = 0;
     }
 
-    function applyStepToState(step) {
-      gameState.currentWord = step.word;
-      gameState.nextWord = step.nextWord;
-      gameState.changedIndices = [...step.changedIndices];
-      gameState.hint = step.hint;
-      gameState.currentInput = {};
+    function getCurrentStep() {
+      const cIdx = gameState.chainOrder[gameState.chainOrderPos % gameState.chainOrder.length];
+      const chain = WORD_CHAINS[cIdx];
+      return chain[gameState.stepIndex % chain.length];
     }
+
+    // =========================================================================
+    // 5. NAVIGATION & UI-HILFSFUNKTIONEN
+    // =========================================================================
+    const screens = ['screenMenu', 'screenLocalSetup', 'screenOnlineSetup', 'screenGame', 'screenGameOver'];
 
     function showScreen(id) {
-      document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
-      document.getElementById(id).classList.remove('hidden');
-      const homeBtn = document.getElementById('homeBtn');
-      if (id === 'screen-menu') homeBtn.classList.add('hidden');
-      else homeBtn.classList.remove('hidden');
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(t._timeout);
-      t._timeout = setTimeout(() => t.classList.add('hidden'), 2800);
-    }
-
-    function confirmExitToMenu() {
-      stopTimers();
-      clearTimeout(connectTimeout);
-      if (peer) {
-        peer.destroy();
-        peer = null;
+      screens.forEach(s => {
+        const el = document.getElementById(s);
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+      const target = document.getElementById(id);
+      if (target) {
+        target.classList.remove('hidden');
+        if (id === 'screenGame') target.classList.add('flex');
       }
-      guestConns = [];
-      hostConn = null;
+      const btnHome = document.getElementById('btnHome');
+      if (btnHome) {
+        if (id === 'screenMenu') btnHome.classList.add('hidden');
+        else btnHome.classList.remove('hidden');
+      }
+    }
+
+    function stopAllTimers() {
+      if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+      if (pauseInterval) { clearInterval(pauseInterval); pauseInterval = null; }
+    }
+
+    function returnToMenu() {
+      stopAllTimers();
+      cleanupPeer();
       gameState.status = 'menu';
+      gameState.isPaused = false;
       document.getElementById('turnPauseOverlay').classList.add('hidden');
-      document.getElementById('onlineChoice').classList.remove('hidden');
-      document.getElementById('onlineLobby').classList.add('hidden');
-      document.getElementById('onlineStatusBox').classList.add('hidden');
-      showScreen('screen-menu');
+      showScreen('screenMenu');
     }
 
-    function exitToMenu() {
-      confirmExitToMenu();
-    }
-
-    /* ============================================================================
-       5. LOKALES SETUP & SPIELSTART
-       ============================================================================ */
-    function renderLocalPlayerInputs() {
-      const count = parseInt(document.getElementById('localPlayerCount').value, 10);
-      const container = document.getElementById('localPlayerNames');
+    // =========================================================================
+    // 6. LOKALES SPIEL EINRICHTEN
+    // =========================================================================
+    function renderLocalNameInputs() {
+      const count = parseInt(document.getElementById('localPlayerCount').value, 10) || 3;
+      const container = document.getElementById('localNamesContainer');
+      const existing = Array.from(container.querySelectorAll('input')).map(inp => inp.value);
       container.innerHTML = '';
+
       for (let i = 0; i < count; i++) {
-        container.innerHTML += `
-          <input type="text" id="localName-${i}" maxlength="14" value="Spieler ${i + 1}"
-            class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white font-semibold text-sm focus:outline-none focus:border-amber-400"
-            placeholder="Name Spieler ${i + 1}" />
-        `;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 14;
+        input.placeholder = `Spieler ${i + 1}`;
+        input.value = existing[i] || `Spieler ${i + 1}`;
+        input.className = 'w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400';
+        container.appendChild(input);
       }
     }
-    renderLocalPlayerInputs();
 
     function startLocalGame() {
-      initAudio();
-      const count = parseInt(document.getElementById('localPlayerCount').value, 10);
-      const startPts = Math.max(10, parseInt(document.getElementById('localStartPoints').value, 10) || 100);
-      const players = [];
-      for (let i = 0; i < count; i++) {
-        const val = document.getElementById(`localName-${i}`).value.trim() || `Spieler ${i + 1}`;
-        players.push({ id: `local-${i}`, name: val, score: startPts });
-      }
+      ensureAudio();
+      const inputs = Array.from(document.getElementById('localNamesContainer').querySelectorAll('input'));
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('localStartPoints').value, 10) || 100));
+
+      const players = inputs.map((inp, idx) => ({
+        id: 'local-' + idx,
+        name: inp.value.trim() || `Spieler ${idx + 1}`,
+        score: startPts
+      }));
 
       gameState.mode = 'local';
       gameState.status = 'playing';
       gameState.players = players;
       gameState.activeIndex = 0;
+      gameState.currentInput = {};
+      gameState.startPoints = startPts;
       gameState.isPaused = false;
-      gameState.pauseSeconds = 5;
-      gameState.loserName = '';
-      initWordSequence();
 
-      showScreen('screen-game');
+      initRandomizedChainPosition();
+      showScreen('screenGame');
       renderGame(true);
-      startHostTimer();
+      startClockTimer();
     }
 
-    /* ============================================================================
-       6. ONLINE-RAUM (PEERJS MIT STUN, TIMEOUT & AUTORITATIVEM HOST)
-       ============================================================================ */
+    // =========================================================================
+    // 7. ONLINE-RAUM (PEERJS MULTIPLAYER)
+    // =========================================================================
+    const PEER_PREFIX = 'lv-party-2026-';
+    const PEER_CONFIG = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let code = '';
@@ -922,447 +849,406 @@
       return code;
     }
 
-    function setOnlineStatus(text, showRetry = false) {
-      const box = document.getElementById('onlineStatusBox');
-      const txt = document.getElementById('onlineStatusText');
-      const btn = document.getElementById('onlineRetryBtn');
-      box.classList.remove('hidden');
-      txt.textContent = text;
-      btn.classList.toggle('hidden', !showRetry);
+    function cleanupPeer() {
+      if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+      Object.values(guestConns).forEach(c => { try { c.close(); } catch (e) {} });
+      guestConns = {};
+      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
     }
 
-    function retryOnlineConnection() {
-      if (lastOnlineAction === 'create') createOnlineRoom();
-      else if (lastOnlineAction === 'join') joinOnlineRoom();
+    function setOnlineStatus(msg, showRetry = false) {
+      const box = document.getElementById('onlineStatusBox');
+      const txt = document.getElementById('onlineStatusText');
+      const retry = document.getElementById('btnOnlineRetry');
+      box.classList.remove('hidden');
+      txt.textContent = msg;
+      if (showRetry) retry.classList.remove('hidden');
+      else retry.classList.add('hidden');
     }
 
     function createOnlineRoom() {
-      initAudio();
-      lastOnlineAction = 'create';
-      myName = document.getElementById('onlineMyName').value.trim() || 'Host';
-      roomCode = generateRoomCode();
-      const startPts = Math.max(10, parseInt(document.getElementById('onlineStartPoints').value, 10) || 100);
+      ensureAudio();
+      cleanupPeer();
+      const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 100));
 
-      clearTimeout(connectTimeout);
-      if (peer) peer.destroy();
-      guestConns = [];
-      setOnlineStatus('Verbinde mit Server...', false);
+      roomCode = generateRoomCode();
+      gameState.mode = 'online-host';
+      gameState.startPoints = startPts;
+
+      document.getElementById('onlineChoicePanel').classList.add('hidden');
+      document.getElementById('onlineLobbyPanel').classList.add('hidden');
+      setOnlineStatus('Erstelle Online-Raum...', false);
 
       peer = new Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
 
       connectTimeout = setTimeout(() => {
-        if (gameState.status !== 'lobby') {
-          setOnlineStatus('Zeitüberschreitung beim Erstellen des Raums.', true);
-          if (peer) peer.destroy();
-        }
+        setOnlineStatus('Verbindung zum PeerJS-Server dauert zu lange. Prüfe deine Internetverbindung.', true);
       }, 10000);
 
       peer.on('open', (id) => {
         clearTimeout(connectTimeout);
         myPeerId = id;
-        gameState.mode = 'online-host';
-        gameState.status = 'lobby';
-        gameState.players = [{ id: myPeerId, name: myName, score: startPts }];
-        gameState.activeIndex = 0;
-        gameState.isPaused = false;
-        gameState.pauseSeconds = 5;
-        gameState.loserName = '';
-
+        gameState.players = [{ id: myPeerId, name: hostName, score: startPts }];
         document.getElementById('onlineStatusBox').classList.add('hidden');
-        document.getElementById('onlineChoice').classList.add('hidden');
-        document.getElementById('onlineLobby').classList.remove('hidden');
+        document.getElementById('onlineLobbyPanel').classList.remove('hidden');
         document.getElementById('lobbyRoomCode').textContent = roomCode;
-        document.getElementById('hostStartBtn').classList.remove('hidden');
-        document.getElementById('guestWaitText').classList.add('hidden');
+        document.getElementById('btnStartOnlineGame').classList.remove('hidden');
+        document.getElementById('guestWaitHint').classList.add('hidden');
         updateLobbyUI();
-        showToast(`Raum ${roomCode} erstellt!`);
       });
 
       peer.on('connection', (conn) => {
-        conn.on('open', () => {
-          guestConns.push(conn);
+        conn.on('data', (data) => {
+          handleHostReceivedData(conn, data);
         });
-        conn.on('data', (data) => handleHostReceiveData(conn, data));
         conn.on('close', () => {
-          guestConns = guestConns.filter(c => c !== conn);
+          delete guestConns[conn.peer];
+          gameState.players = gameState.players.filter(p => p.id !== conn.peer);
+          if (gameState.status === 'menu') {
+            updateLobbyUI();
+            broadcastLobby();
+          }
         });
       });
 
       peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        setOnlineStatus(`Verbindungsfehler: ${err.type}`, true);
+        setOnlineStatus('Fehler beim Erstellen des Raums: ' + (err.type || err.message), true);
       });
     }
 
     function joinOnlineRoom() {
-      initAudio();
-      lastOnlineAction = 'join';
-      myName = document.getElementById('onlineMyName').value.trim() || 'Gast';
+      ensureAudio();
+      cleanupPeer();
+      const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
       const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
+
       if (code.length !== 4) {
-        showToast('Bitte 4-stelligen Code eingeben!');
+        alert('Bitte gib einen 4-stelligen Raum-Code ein.');
         return;
       }
+
       roomCode = code;
+      gameState.mode = 'online-guest';
 
-      clearTimeout(connectTimeout);
-      if (peer) peer.destroy();
-      setOnlineStatus(`Verbinde mit Raum ${roomCode}...`, false);
+      document.getElementById('onlineChoicePanel').classList.add('hidden');
+      document.getElementById('onlineLobbyPanel').classList.add('hidden');
+      setOnlineStatus(`Verbinde mit Raum ${code}...`, false);
 
-      peer = new Peer(undefined, PEER_CONFIG);
+      peer = new Peer(PEER_CONFIG);
 
       connectTimeout = setTimeout(() => {
-        if (gameState.status !== 'lobby' && gameState.status !== 'playing') {
-          setOnlineStatus('Raum nicht gefunden oder Host offline (Timeout).', true);
-          if (peer) peer.destroy();
-        }
+        setOnlineStatus(`Raum ${code} nicht erreichbar. Ist der Code richtig?`, true);
       }, 10000);
 
       peer.on('open', (id) => {
         myPeerId = id;
-        hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+        hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
 
         hostConn.on('open', () => {
           clearTimeout(connectTimeout);
-          hostConn.send({ type: 'join', name: myName, peerId: myPeerId });
+          hostConn.send({ type: 'join', id: myPeerId, name: guestName });
           document.getElementById('onlineStatusBox').classList.add('hidden');
-          document.getElementById('onlineChoice').classList.add('hidden');
-          document.getElementById('onlineLobby').classList.remove('hidden');
-          document.getElementById('lobbyRoomCode').textContent = roomCode;
-          document.getElementById('hostStartBtn').classList.add('hidden');
-          document.getElementById('guestWaitText').classList.remove('hidden');
-          showToast('Mit Raum verbunden!');
+          document.getElementById('onlineLobbyPanel').classList.remove('hidden');
+          document.getElementById('lobbyRoomCode').textContent = code;
+          document.getElementById('btnStartOnlineGame').classList.add('hidden');
+          document.getElementById('guestWaitHint').classList.remove('hidden');
         });
 
-        hostConn.on('data', (data) => {
-          if (data.type === 'state') {
-            const prevWord = gameState.currentWord;
-            const prevStatus = gameState.status;
-            Object.assign(gameState, data.state);
-            gameState.mode = 'online-guest';
-
-            if (gameState.status === 'lobby') {
-              updateLobbyUI();
-            } else if (gameState.status === 'playing') {
-              if (prevStatus !== 'playing' || document.getElementById('screen-game').classList.contains('hidden')) {
-                showScreen('screen-game');
-              }
-              const wordChanged = prevWord !== gameState.currentWord;
-              renderGame(wordChanged);
-              if (data.sound) playSound(data.sound);
-              if (data.shake) triggerShakeAnimation();
-            } else if (gameState.status === 'gameover') {
-              if (data.sound) playSound(data.sound);
-              showGameOver();
-            }
-          }
+        hostConn.on('data', (msg) => {
+          handleGuestReceivedData(msg);
         });
 
         hostConn.on('close', () => {
-          showToast('Verbindung zum Host getrennt.');
-          confirmExitToMenu();
+          alert('Die Verbindung zum Host wurde getrennt.');
+          returnToMenu();
         });
 
         hostConn.on('error', () => {
           clearTimeout(connectTimeout);
-          setOnlineStatus('Raum nicht gefunden oder Host offline.', true);
+          setOnlineStatus('Verbindung zum Raum fehlgeschlagen.', true);
         });
       });
 
-      peer.on('error', () => {
+      peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        setOnlineStatus('Raum nicht gefunden oder Host offline.', true);
+        setOnlineStatus('Raum nicht gefunden (' + (err.type || 'Fehler') + ').', true);
       });
     }
 
-    function handleHostReceiveData(conn, data) {
+    function handleHostReceivedData(conn, data) {
+      if (!data || !data.type) return;
+
       if (data.type === 'join') {
-        if (gameState.players.length >= 6 || gameState.status !== 'lobby') return;
-        const alreadyIn = gameState.players.some(p => p.id === data.peerId);
-        if (!alreadyIn) {
-          const startPts = gameState.players[0].score;
-          gameState.players.push({ id: data.peerId, name: data.name, score: startPts });
+        if (gameState.status !== 'menu' || gameState.players.length >= 6) {
+          conn.send({ type: 'rejected', reason: 'Raum voll oder Spiel läuft bereits.' });
+          return;
         }
+        guestConns[data.id] = conn;
+        gameState.players.push({
+          id: data.id,
+          name: (data.name || 'Spieler').slice(0, 14),
+          score: gameState.startPoints
+        });
         updateLobbyUI();
-        broadcastState();
-      } else if (data.type === 'input') {
+        broadcastLobby();
+      } else if (data.type === 'key') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
-          processKeyInput(data.key);
-        }
-      } else if (data.type === 'backspace') {
-        const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
-          processKeyInput('BACK');
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
+          processKeyPress(data.key);
         }
       } else if (data.type === 'skip') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && !gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
           performSkip();
         }
-      } else if (data.type === 'ready') {
+      } else if (data.type === 'readyNow') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.peerId && gameState.status === 'playing' && gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.id && gameState.isPaused) {
           endTurnPause();
         }
       }
     }
 
-    function broadcastState(sound = null, shake = false) {
-      if (gameState.mode !== 'online-host') return;
-      guestConns.forEach(c => {
-        if (c.open) {
-          c.send({ type: 'state', state: gameState, sound, shake });
+    function handleGuestReceivedData(msg) {
+      if (!msg || !msg.type) return;
+
+      if (msg.type === 'rejected') {
+        alert(msg.reason || 'Beitritt nicht möglich.');
+        returnToMenu();
+      } else if (msg.type === 'lobby') {
+        gameState.players = msg.players;
+        updateLobbyUI();
+      } else if (msg.type === 'state') {
+        const prevStatus = gameState.status;
+        Object.assign(gameState, msg.state);
+
+        if (msg.sound) playSound(msg.sound);
+
+        if (gameState.status === 'playing') {
+          if (prevStatus !== 'playing') showScreen('screenGame');
+          renderGame(Boolean(msg.flip));
+          if (msg.shake) triggerShake();
+          syncGuestPauseOverlay();
+        } else if (gameState.status === 'gameover') {
+          showScreen('screenGameOver');
+          renderGameOver();
         }
-      });
+      }
+    }
+
+    function broadcastLobby() {
+      if (gameState.mode !== 'online-host') return;
+      const payload = { type: 'lobby', players: gameState.players };
+      Object.values(guestConns).forEach(c => { if (c.open) c.send(payload); });
+    }
+
+    function broadcastState(sound = null, flip = false, shake = false) {
+      if (gameState.mode !== 'online-host') return;
+      const payload = {
+        type: 'state',
+        sound,
+        flip,
+        shake,
+        state: {
+          status: gameState.status,
+          players: gameState.players,
+          activeIndex: gameState.activeIndex,
+          chainOrder: gameState.chainOrder,
+          chainOrderPos: gameState.chainOrderPos,
+          stepIndex: gameState.stepIndex,
+          currentInput: gameState.currentInput,
+          isPaused: gameState.isPaused,
+          pauseSecondsLeft: gameState.pauseSecondsLeft,
+          loserName: gameState.loserName
+        }
+      };
+      Object.values(guestConns).forEach(c => { if (c.open) c.send(payload); });
     }
 
     function updateLobbyUI() {
       document.getElementById('lobbyPlayerCount').textContent = gameState.players.length;
       const list = document.getElementById('lobbyPlayerList');
-      list.innerHTML = gameState.players.map((p, idx) => `
-        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700">
-          <span class="font-bold text-sm text-white">${idx === 0 ? '👑 ' : ''}${p.name}</span>
-          <span class="text-xs font-bold text-amber-400">${p.score} Pkt</span>
-        </div>
-      `).join('');
-    }
-
-    function copyRoomCode() {
-      const code = document.getElementById('lobbyRoomCode').textContent;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(() => showToast('Code kopiert!')).catch(() => fallbackCopy(code));
-      } else {
-        fallbackCopy(code);
-      }
-    }
-
-    function fallbackCopy(text) {
-      const el = document.createElement('textarea');
-      el.value = text;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-      showToast('Code kopiert!');
-    }
-
-    function leaveOnlineLobby() {
-      confirmExitToMenu();
+      list.innerHTML = '';
+      gameState.players.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm font-bold';
+        li.innerHTML = `<span>${idx === 0 ? '👑 ' : '👤 '}${escapeHtml(p.name)}</span><span class="text-xs text-amber-400">${p.score} Pkt.</span>`;
+        list.appendChild(li);
+      });
     }
 
     function startOnlineGame() {
       if (gameState.players.length < 2) {
-        showToast('Mindestens 2 Spieler nötig!');
+        alert('Es werden mindestens 2 Spieler im Raum benötigt.');
         return;
       }
+      gameState.players.forEach(p => p.score = gameState.startPoints);
       gameState.status = 'playing';
       gameState.activeIndex = 0;
+      gameState.currentInput = {};
       gameState.isPaused = false;
-      gameState.pauseSeconds = 5;
-      initWordSequence();
 
-      showScreen('screen-game');
+      initRandomizedChainPosition();
+      showScreen('screenGame');
       renderGame(true);
-      broadcastState();
-      startHostTimer();
+      broadcastState(null, true, false);
+      startClockTimer();
     }
 
-    /* ============================================================================
-       7. SPIELLOGIK, TIMER, RENDERING & PAUSE
-       ============================================================================ */
+    // =========================================================================
+    // 8. SPIELABLAUF, TIMER, PAUSE & EINGABE-LOGIK
+    // =========================================================================
     function isMyTurn() {
+      if (gameState.status !== 'playing' || gameState.isPaused) return false;
       if (gameState.mode === 'local') return true;
-      const activePlayer = gameState.players[gameState.activeIndex];
-      return Boolean(activePlayer && activePlayer.id === myPeerId);
+      const active = gameState.players[gameState.activeIndex];
+      return active && active.id === myPeerId;
     }
 
-    function startHostTimer() {
-      stopTimers();
-      if (gameState.mode === 'online-guest') return;
-
-      timerInterval = setInterval(() => {
+    function startClockTimer() {
+      stopAllTimers();
+      clockInterval = setInterval(() => {
         if (gameState.status !== 'playing' || gameState.isPaused) return;
-        const p = gameState.players[gameState.activeIndex];
-        p.score = Math.max(0, p.score - 1);
+        if (gameState.mode === 'online-guest') return;
 
-        if (p.score <= 0) {
-          p.score = 0;
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (!activePlayer) return;
+
+        activePlayer.score = Math.max(0, activePlayer.score - 1);
+
+        if (activePlayer.score <= 0) {
+          activePlayer.score = 0;
           gameState.status = 'gameover';
-          gameState.loserName = p.name;
-          stopTimers();
+          gameState.loserName = activePlayer.name;
+          stopAllTimers();
           playSound('buzzer');
-          broadcastState('buzzer');
-          showGameOver();
+          broadcastState('buzzer', false, false);
+          showScreen('screenGameOver');
+          renderGameOver();
           return;
         }
 
-        if (p.score > 10) playSound('tick');
-        renderPlayerBar();
-        broadcastState();
+        const tickSound = activePlayer.score <= 10 ? 'tickUrgent' : 'tick';
+        playSound(tickSound);
+        renderScoreboard();
+        broadcastState(tickSound, false, false);
       }, 1000);
-
-      fastTickInterval = setInterval(() => {
-        if (gameState.status !== 'playing' || gameState.isPaused) return;
-        const p = gameState.players[gameState.activeIndex];
-        if (p.score > 0 && p.score <= 10) {
-          playSound('tick');
-        }
-      }, 450);
     }
 
-    function stopTimers() {
-      clearInterval(timerInterval);
-      clearInterval(fastTickInterval);
-      clearInterval(pauseInterval);
-    }
+    function startTurnPause() {
+      stopAllTimers();
+      gameState.isPaused = true;
+      gameState.pauseSecondsLeft = 5;
 
-    function renderGame(animateFlip = false) {
-      renderPlayerBar();
+      const nextPlayer = gameState.players[gameState.activeIndex];
+      document.getElementById('pauseNextPlayerName').textContent = nextPlayer ? nextPlayer.name : '---';
+      document.getElementById('pauseCountdownCircle').textContent = '5';
+      document.getElementById('pauseCountdownLabel').textContent = 'Startet in 5s...';
+      document.getElementById('turnPauseOverlay').classList.remove('hidden');
 
-      const tilesEl = document.getElementById('wordTiles');
-      const chars = gameState.currentWord.split('');
+      updatePauseButtonVisibility();
+      broadcastState('pling', true, false);
 
-      tilesEl.innerHTML = chars.map((ch, idx) => {
-        const isTarget = gameState.changedIndices.includes(idx);
-        const typed = gameState.currentInput[idx];
-        const flipClass = animateFlip ? 'animate-flip' : '';
-
-        if (isTarget) {
-          return `
-            <div id="tile-${idx}" class="w-14 h-16 sm:w-16 sm:h-20 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black transition-all ${
-              typed ? 'tile-target-filled' : 'tile-target'
-            } ${flipClass}">
-              ${typed ? typed : `<span class="text-slate-950/55">${ch}</span>`}
-            </div>
-          `;
+      pauseInterval = setInterval(() => {
+        gameState.pauseSecondsLeft--;
+        if (gameState.pauseSecondsLeft <= 0) {
+          endTurnPause();
         } else {
-          return `
-            <div id="tile-${idx}" class="w-14 h-16 sm:w-16 sm:h-20 rounded-2xl tile-fixed flex items-center justify-center text-3xl sm:text-4xl font-black text-slate-100 ${flipClass}">
-              ${ch}
-            </div>
-          `;
+          document.getElementById('pauseCountdownCircle').textContent = String(gameState.pauseSecondsLeft);
+          document.getElementById('pauseCountdownLabel').textContent = `Startet in ${gameState.pauseSecondsLeft}s...`;
+          broadcastState(null, false, false);
         }
-      }).join('');
-
-      document.getElementById('hintWord').textContent = gameState.hint;
-
-      const activePlayer = gameState.players[gameState.activeIndex];
-      const banner = document.getElementById('turnBanner');
-      const skipBtn = document.getElementById('skipBtn');
-
-      if (isMyTurn() && !gameState.isPaused) {
-        banner.textContent = gameState.mode === 'local' ? `${activePlayer.name} ist dran!` : 'Du bist dran!';
-        banner.className = 'px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-xs font-extrabold text-amber-300';
-        skipBtn.disabled = false;
-        skipBtn.classList.remove('opacity-40');
-        setKeyboardDisabled(false);
-      } else {
-        banner.textContent = gameState.isPaused
-          ? `Pause: ${activePlayer ? activePlayer.name : ''} ist gleich dran...`
-          : `Warte auf ${activePlayer ? activePlayer.name : ''}...`;
-        banner.className = 'px-4 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold text-slate-400';
-        skipBtn.disabled = true;
-        skipBtn.classList.add('opacity-40');
-        setKeyboardDisabled(true);
-      }
-
-      renderPauseOverlay();
+      }, 1000);
     }
 
-    function renderPauseOverlay() {
+    function syncGuestPauseOverlay() {
       const overlay = document.getElementById('turnPauseOverlay');
-      if (gameState.status === 'playing' && gameState.isPaused) {
+      if (gameState.isPaused) {
+        const nextPlayer = gameState.players[gameState.activeIndex];
+        document.getElementById('pauseNextPlayerName').textContent = nextPlayer ? nextPlayer.name : '---';
+        document.getElementById('pauseCountdownCircle').textContent = String(gameState.pauseSecondsLeft);
+        document.getElementById('pauseCountdownLabel').textContent = `Startet in ${gameState.pauseSecondsLeft}s...`;
         overlay.classList.remove('hidden');
-        const activePlayer = gameState.players[gameState.activeIndex];
-        document.getElementById('pauseNextPlayerName').textContent = activePlayer ? activePlayer.name : '---';
-        document.getElementById('pauseCountdownText').textContent = `Startet in ${gameState.pauseSeconds}s...`;
-
-        const readyBtn = document.getElementById('pauseReadyBtn');
-        if (isMyTurn()) {
-          readyBtn.classList.remove('hidden');
-        } else {
-          readyBtn.classList.add('hidden');
-        }
+        updatePauseButtonVisibility();
       } else {
         overlay.classList.add('hidden');
       }
     }
 
-    function startTurnPause() {
-      clearInterval(pauseInterval);
-      gameState.isPaused = true;
-      gameState.pauseSeconds = 5;
-      renderGame(true);
-      broadcastState('correct');
-
-      pauseInterval = setInterval(() => {
-        if (gameState.status !== 'playing' || !gameState.isPaused) {
-          clearInterval(pauseInterval);
-          return;
-        }
-        gameState.pauseSeconds--;
-        if (gameState.pauseSeconds <= 0) {
-          endTurnPause();
-        } else {
-          renderPauseOverlay();
-          broadcastState();
-        }
-      }, 1000);
+    function updatePauseButtonVisibility() {
+      const btn = document.getElementById('btnReadyNow');
+      if (gameState.mode === 'local') {
+        btn.classList.remove('hidden');
+      } else {
+        const active = gameState.players[gameState.activeIndex];
+        if (active && active.id === myPeerId) btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
+      }
     }
 
-    function endTurnPause() {
-      clearInterval(pauseInterval);
-      gameState.isPaused = false;
-      gameState.pauseSeconds = 5;
-      renderGame(false);
-      broadcastState();
-    }
-
-    function handleReadyClick() {
-      if (gameState.status !== 'playing' || !gameState.isPaused || !isMyTurn()) return;
-      initAudio();
+    function handleReadyNowClick() {
+      if (!gameState.isPaused) return;
       if (gameState.mode === 'online-guest') {
-        hostConn.send({ type: 'ready', peerId: myPeerId });
+        if (hostConn && hostConn.open) hostConn.send({ type: 'readyNow', id: myPeerId });
         return;
       }
       endTurnPause();
     }
 
-    function renderPlayerBar() {
-      const bar = document.getElementById('playerBar');
-      bar.innerHTML = gameState.players.map((p, idx) => {
-        const isActive = idx === gameState.activeIndex;
-        const lowScore = p.score <= 10 ? 'text-rose-400' : 'text-amber-400';
-        return `
-          <div class="flex-1 min-w-[78px] px-2.5 py-1.5 rounded-xl border transition-all ${
-            isActive
-              ? 'bg-slate-800 border-amber-400 player-active-glow'
-              : 'bg-slate-900/70 border-slate-800 opacity-70'
-          }">
-            <div class="text-[11px] font-bold truncate ${isActive ? 'text-white' : 'text-slate-400'}">${p.name}</div>
-            <div class="text-lg font-black leading-tight ${lowScore}">${p.score}</div>
-          </div>
-        `;
-      }).join('');
+    function endTurnPause() {
+      if (pauseInterval) { clearInterval(pauseInterval); pauseInterval = null; }
+      gameState.isPaused = false;
+      document.getElementById('turnPauseOverlay').classList.add('hidden');
+      renderGame(false);
+      broadcastState(null, false, false);
+      startClockTimer();
     }
 
-    function handleKeyClick(key) {
-      if (gameState.status !== 'playing' || gameState.isPaused || !isMyTurn()) return;
-      initAudio();
+    function advanceToNextWord(switchPlayer = true) {
+      gameState.currentInput = {};
+      const cIdx = gameState.chainOrder[gameState.chainOrderPos % gameState.chainOrder.length];
+      const chain = WORD_CHAINS[cIdx];
+
+      if (gameState.stepIndex + 1 < chain.length) {
+        gameState.stepIndex++;
+      } else {
+        gameState.chainOrderPos++;
+        if (gameState.chainOrderPos >= gameState.chainOrder.length) {
+          gameState.chainOrder = shuffleArray(gameState.chainOrder);
+          gameState.chainOrderPos = 0;
+        }
+        gameState.stepIndex = 0;
+      }
+
+      if (switchPlayer) {
+        gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
+        renderGame(true);
+        startTurnPause();
+      } else {
+        renderGame(true);
+        broadcastState('wrong', true, false);
+      }
+    }
+
+    function handleKeyInput(key) {
+      if (!isMyTurn()) return;
+      ensureAudio();
 
       if (gameState.mode === 'online-guest') {
-        if (key === 'BACK') hostConn.send({ type: 'backspace', peerId: myPeerId });
-        else hostConn.send({ type: 'input', peerId: myPeerId, key });
+        if (hostConn && hostConn.open) hostConn.send({ type: 'key', id: myPeerId, key });
         return;
       }
-      processKeyInput(key);
+      processKeyPress(key);
     }
 
-    function processKeyInput(key) {
-      const targets = gameState.changedIndices;
+    function processKeyPress(key) {
+      const step = getCurrentStep();
+      const targets = step.changedIndices;
 
-      if (key === 'BACK') {
+      if (key === 'BACKSPACE') {
         for (let i = targets.length - 1; i >= 0; i--) {
           const idx = targets[i];
           if (gameState.currentInput[idx]) {
@@ -1371,7 +1257,7 @@
           }
         }
         renderGame(false);
-        broadcastState();
+        broadcastState(null, false, false);
         return;
       }
 
@@ -1383,169 +1269,311 @@
       }
 
       renderGame(false);
-      broadcastState();
+      broadcastState(null, false, false);
 
       const allFilled = targets.every(idx => Boolean(gameState.currentInput[idx]));
       if (allFilled) {
-        checkAnswer();
-      }
-    }
+        const candidateChars = [...step.word];
+        targets.forEach(idx => {
+          candidateChars[idx] = gameState.currentInput[idx];
+        });
+        const candidateWord = candidateChars.join('');
 
-    function checkAnswer() {
-      let builtWord = '';
-      for (let i = 0; i < 5; i++) {
-        builtWord += gameState.changedIndices.includes(i)
-          ? gameState.currentInput[i]
-          : gameState.currentWord[i];
-      }
-
-      if (builtWord === gameState.nextWord) {
-        playSound('correct');
-        advanceToNextWord(true);
-      } else {
-        playSound('wrong');
-        triggerShakeAnimation();
-        gameState.currentInput = {};
-        broadcastState('wrong', true);
-        setTimeout(() => {
-          renderGame(false);
-          broadcastState();
-        }, 350);
-      }
-    }
-
-    function triggerShakeAnimation() {
-      const tilesEl = document.getElementById('wordTiles');
-      tilesEl.classList.add('animate-shake');
-      gameState.changedIndices.forEach(idx => {
-        const t = document.getElementById(`tile-${idx}`);
-        if (t) t.classList.add('tile-error');
-      });
-      setTimeout(() => {
-        tilesEl.classList.remove('animate-shake');
-      }, 360);
-    }
-
-    function advanceToNextWord(switchPlayer = true) {
-      const currentChain = WORD_CHAINS[chainOrder[chainOrderPos]];
-      if (stepIndex + 1 < currentChain.length) {
-        stepIndex++;
-      } else {
-        chainOrderPos++;
-        if (chainOrderPos >= chainOrder.length) {
-          chainOrder = shuffleArray(WORD_CHAINS.map((_, idx) => idx));
-          chainOrderPos = 0;
+        if (candidateWord === step.nextWord) {
+          playSound('pling');
+          advanceToNextWord(true);
+        } else {
+          playSound('wrong');
+          triggerShake();
+          broadcastState('wrong', false, true);
+          setTimeout(() => {
+            gameState.currentInput = {};
+            renderGame(false);
+            broadcastState(null, false, false);
+          }, 360);
         }
-        stepIndex = 0;
-      }
-
-      const nextStep = WORD_CHAINS[chainOrder[chainOrderPos]][stepIndex];
-      applyStepToState(nextStep);
-
-      if (switchPlayer) {
-        gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
-        startTurnPause();
-      } else {
-        renderGame(true);
-        broadcastState('wrong');
       }
     }
 
-    function handleSkip() {
-      if (gameState.status !== 'playing' || gameState.isPaused || !isMyTurn()) return;
+    function handleSkipClick() {
+      if (!isMyTurn()) return;
+      ensureAudio();
+
       if (gameState.mode === 'online-guest') {
-        hostConn.send({ type: 'skip', peerId: myPeerId });
+        if (hostConn && hostConn.open) hostConn.send({ type: 'skip', id: myPeerId });
         return;
       }
       performSkip();
     }
 
     function performSkip() {
-      const p = gameState.players[gameState.activeIndex];
-      p.score = Math.max(0, p.score - 5);
-      if (p.score <= 0) {
-        p.score = 0;
+      const activePlayer = gameState.players[gameState.activeIndex];
+      if (!activePlayer) return;
+
+      activePlayer.score = Math.max(0, activePlayer.score - 5);
+      if (activePlayer.score <= 0) {
+        activePlayer.score = 0;
         gameState.status = 'gameover';
-        gameState.loserName = p.name;
-        stopTimers();
+        gameState.loserName = activePlayer.name;
+        stopAllTimers();
         playSound('buzzer');
-        broadcastState('buzzer');
-        showGameOver();
+        broadcastState('buzzer', false, false);
+        showScreen('screenGameOver');
+        renderGameOver();
         return;
       }
+
       playSound('wrong');
       advanceToNextWord(false);
     }
 
-    function showGameOver() {
-      stopTimers();
-      document.getElementById('turnPauseOverlay').classList.add('hidden');
-      showScreen('screen-gameover');
-      document.getElementById('loserText').textContent = `${gameState.loserName} hat 0 Punkte erreicht!`;
+    // =========================================================================
+    // 9. SPIELFELD-RENDERING
+    // =========================================================================
+    function renderScoreboard() {
+      const sb = document.getElementById('scoreboard');
+      sb.innerHTML = '';
+      gameState.players.forEach((p, idx) => {
+        const isActive = idx === gameState.activeIndex;
+        const isLow = p.score <= 15;
+        const card = document.createElement('div');
+        card.className = `px-3 py-2 rounded-xl border transition flex items-center justify-between ${
+          isActive
+            ? 'bg-amber-500/20 border-amber-400 shadow-lg shadow-amber-500/15 scale-[1.02]'
+            : 'bg-slate-900/80 border-slate-800 opacity-75'
+        }`;
+        card.innerHTML = `
+          <span class="text-xs sm:text-sm font-extrabold truncate pr-2 ${isActive ? 'text-white' : 'text-slate-300'}">
+            ${isActive ? '▶ ' : ''}${escapeHtml(p.name)}
+          </span>
+          <span class="text-sm sm:text-base font-black tabular-nums ${
+            isLow ? 'text-rose-400 animate-pulse' : isActive ? 'text-amber-300' : 'text-cyan-400'
+          }">
+            ${p.score}
+          </span>
+        `;
+        sb.appendChild(card);
+      });
+    }
+
+    function renderGame(withFlip = false) {
+      renderScoreboard();
+
+      const step = getCurrentStep();
+      const wordChars = [...step.word];
+      const targets = new Set(step.changedIndices);
+      const activePlayer = gameState.players[gameState.activeIndex];
+      const canAct = isMyTurn();
+
+      const banner = document.getElementById('turnBanner');
+      if (gameState.mode === 'local') {
+        banner.textContent = `${activePlayer ? activePlayer.name : ''} ist dran!`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else if (canAct) {
+        banner.textContent = 'Du bist dran!';
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-400';
+      } else {
+        banner.textContent = `Warte auf ${activePlayer ? activePlayer.name : 'Mitspieler'}...`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700';
+      }
+
+      const row = document.getElementById('wordTilesRow');
+      row.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const isTarget = targets.has(i);
+        const typedChar = gameState.currentInput[i];
+        const tile = document.createElement('div');
+
+        let tileClass = 'tile-fixed text-white';
+        let displayChar = wordChars[i];
+        let charOpacityClass = '';
+
+        if (isTarget) {
+          if (typedChar) {
+            tileClass = 'tile-target-filled';
+            displayChar = typedChar;
+          } else {
+            tileClass = 'tile-target';
+            displayChar = wordChars[i];
+            charOpacityClass = 'opacity-55';
+          }
+        }
+
+        tile.className = `w-14 h-16 sm:w-16 sm:h-20 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black transition-all ${tileClass} ${withFlip ? 'animate-flip' : ''}`;
+        tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span>`;
+        row.appendChild(tile);
+      }
+
+      document.getElementById('hintText').textContent = step.hint;
+
+      const btnSkip = document.getElementById('btnSkip');
+      btnSkip.disabled = !canAct;
+      btnSkip.style.opacity = canAct ? '1' : '0.4';
+
+      document.querySelectorAll('#keyboardContainer button').forEach(btn => {
+        btn.disabled = !canAct;
+      });
+    }
+
+    function triggerShake() {
+      const row = document.getElementById('wordTilesRow');
+      row.classList.remove('animate-shake');
+      void row.offsetWidth;
+      row.classList.add('animate-shake');
+    }
+
+    function renderGameOver() {
+      document.getElementById('loserAnnouncement').textContent =
+        `${gameState.loserName} hat 0 Punkte erreicht!`;
 
       const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
-      document.getElementById('rankingList').innerHTML = sorted.map((p, idx) => `
-        <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900 border ${idx === 0 ? 'border-amber-400' : 'border-slate-800'}">
-          <div class="flex items-center gap-3">
-            <span class="text-lg font-black ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}">#${idx + 1}</span>
-            <span class="font-bold text-white">${p.name}</span>
-          </div>
-          <span class="font-black text-base ${p.score === 0 ? 'text-rose-400' : 'text-cyan-400'}">${p.score} Pkt</span>
-        </div>
-      `).join('');
+      const list = document.getElementById('rankingList');
+      list.innerHTML = '';
+
+      sorted.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-4 py-3 rounded-2xl border ${
+          idx === 0
+            ? 'bg-amber-500/20 border-amber-400 text-white'
+            : p.score === 0
+            ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+            : 'bg-slate-900 border-slate-800 text-slate-200'
+        }`;
+        row.innerHTML = `
+          <span class="font-extrabold text-sm sm:text-base">${medal} ${escapeHtml(p.name)}</span>
+          <span class="font-black text-base sm:text-lg tabular-nums ${idx === 0 ? 'text-amber-300' : ''}">${p.score} Pkt.</span>
+        `;
+        list.appendChild(row);
+      });
     }
 
-    function restartSameMode() {
-      if (gameState.mode === 'online-guest') {
-        showToast('Nur der Host kann neu starten.');
-        return;
-      }
-      const startPts = gameState.mode === 'local'
-        ? (parseInt(document.getElementById('localStartPoints').value, 10) || 100)
-        : (parseInt(document.getElementById('onlineStartPoints').value, 10) || 100);
-
-      gameState.players.forEach(p => p.score = startPts);
-      gameState.activeIndex = 0;
-      gameState.status = 'playing';
-      gameState.isPaused = false;
-      gameState.pauseSeconds = 5;
-      gameState.loserName = '';
-      initWordSequence();
-
-      showScreen('screen-game');
-      renderGame(true);
-      broadcastState();
-      startHostTimer();
-    }
-
-    /* ============================================================================
-       8. QWERTZ-BILDSCHIRMTASTATUR AUFBAUEN
-       ============================================================================ */
-    const KB_ROWS = [
-      ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü'],
-      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä'],
-      ['Y', 'X', 'C', 'V', 'B', 'N', 'M', 'BACK']
-    ];
-
+    // =========================================================================
+    // 10. QWERTZ-BILDSCHIRMTASTATUR
+    // =========================================================================
     function buildKeyboard() {
-      KB_ROWS.forEach((row, rIdx) => {
-        const rowEl = document.getElementById(`kb-row-${rIdx + 1}`);
-        rowEl.innerHTML = row.map(k => {
-          if (k === 'BACK') {
-            return `<button onclick="handleKeyClick('BACK')" class="kb-key px-3 sm:px-4 h-12 sm:h-14 rounded-xl text-rose-400 font-black text-sm flex items-center justify-center">⌫</button>`;
+      const rows = [
+        ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü'],
+        ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä'],
+        ['Y', 'X', 'C', 'V', 'B', 'N', 'M', 'BACKSPACE']
+      ];
+
+      const container = document.getElementById('keyboardContainer');
+      container.innerHTML = '';
+
+      rows.forEach(rowKeys => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5';
+
+        rowKeys.forEach(k => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (k === 'BACKSPACE') {
+            btn.className = 'key-btn px-3 sm:px-4 h-11 sm:h-12 rounded-xl font-black text-sm sm:text-base text-rose-300 flex items-center justify-center';
+            btn.textContent = '⌫';
+          } else {
+            btn.className = 'key-btn flex-1 max-w-[44px] h-11 sm:h-12 rounded-xl font-extrabold text-base sm:text-lg text-white flex items-center justify-center';
+            btn.textContent = k;
           }
-          return `<button onclick="handleKeyClick('${k}')" class="kb-key flex-1 max-w-[36px] sm:max-w-[44px] h-12 sm:h-14 rounded-xl text-white font-extrabold text-sm sm:text-base flex items-center justify-center">${k}</button>`;
-        }).join('');
+          btn.addEventListener('click', () => handleKeyInput(k));
+          rowDiv.appendChild(btn);
+        });
+
+        container.appendChild(rowDiv);
       });
     }
 
-    function setKeyboardDisabled(disabled) {
-      document.querySelectorAll('#keyboardContainer button').forEach(btn => {
-        btn.disabled = disabled;
-      });
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    buildKeyboard();
+    // =========================================================================
+    // 11. EVENT-LISTENER INITIALISIERUNG
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      buildKeyboard();
+      renderLocalNameInputs();
+
+      document.getElementById('btnMute').addEventListener('click', () => {
+        isMuted = !isMuted;
+        document.getElementById('btnMute').textContent = isMuted ? '🔇' : '🔊';
+      });
+
+      document.getElementById('btnHome').addEventListener('click', () => {
+        returnToMenu();
+      });
+
+      document.getElementById('btnInstall').addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        document.getElementById('btnInstall').classList.add('hidden');
+      });
+
+      document.getElementById('btnModeLocal').addEventListener('click', () => {
+        ensureAudio();
+        showScreen('screenLocalSetup');
+      });
+
+      document.getElementById('btnModeOnline').addEventListener('click', () => {
+        ensureAudio();
+        document.getElementById('onlineChoicePanel').classList.remove('hidden');
+        document.getElementById('onlineStatusBox').classList.add('hidden');
+        document.getElementById('onlineLobbyPanel').classList.add('hidden');
+        showScreen('screenOnlineSetup');
+      });
+
+      document.getElementById('btnBackFromLocal').addEventListener('click', () => showScreen('screenMenu'));
+      document.getElementById('localPlayerCount').addEventListener('change', renderLocalNameInputs);
+      document.getElementById('btnStartLocalGame').addEventListener('click', startLocalGame);
+
+      document.getElementById('btnBackFromOnline').addEventListener('click', returnToMenu);
+      document.getElementById('btnCreateRoom').addEventListener('click', createOnlineRoom);
+      document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
+      document.getElementById('btnOnlineRetry').addEventListener('click', () => {
+        cleanupPeer();
+        document.getElementById('onlineStatusBox').classList.add('hidden');
+        document.getElementById('onlineChoicePanel').classList.remove('hidden');
+      });
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        navigator.clipboard?.writeText(roomCode);
+        const btn = document.getElementById('btnCopyCode');
+        btn.textContent = 'Kopiert!';
+        setTimeout(() => (btn.textContent = 'Kopieren'), 1500);
+      });
+      document.getElementById('btnStartOnlineGame').addEventListener('click', startOnlineGame);
+
+      document.getElementById('btnSkip').addEventListener('click', handleSkipClick);
+      document.getElementById('btnReadyNow').addEventListener('click', handleReadyNowClick);
+
+      window.addEventListener('keydown', (e) => {
+        if (gameState.status !== 'playing' || gameState.isPaused) return;
+        const k = e.key.toUpperCase();
+        if (k === 'BACKSPACE') {
+          e.preventDefault();
+          handleKeyInput('BACKSPACE');
+        } else if (/^[A-ZÄÖÜ]$/.test(k)) {
+          handleKeyInput(k);
+        }
+      });
+
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        if (gameState.mode === 'local') {
+          startLocalGame();
+        } else if (gameState.mode === 'online-host') {
+          startOnlineGame();
+        } else {
+          alert('Der Host kann eine neue Runde starten.');
+        }
+      });
+
+      document.getElementById('btnGameOverMenu').addEventListener('click', returnToMenu);
+    });
   </script>
 </body>
 </html>
