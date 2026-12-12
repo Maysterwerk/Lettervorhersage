@@ -183,7 +183,7 @@
       <div class="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-1.5">
         <p class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Kurzregeln:</p>
         <ul class="list-disc list-inside space-y-1 text-slate-300">
-          <li>Jeder startet mit <strong>100 Punkten</strong> (einstellbar).</li>
+          <li>Jeder startet mit <strong>30 Punkten</strong> (einstellbar).</li>
           <li>Solange du dran bist, verlierst du <strong>1 Punkt pro Sekunde</strong>.</li>
           <li>Tippe <strong>nur die farbig markierten Buchstaben</strong> ein.</li>
           <li>Bei <strong>0 Punkten</strong> ist das Spiel vorbei!</li>
@@ -201,8 +201,9 @@
       <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Spieleranzahl (2–6)</label>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Spieleranzahl (1–6)</label>
             <select id="localPlayerCount" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
+              <option value="1">1 Spieler (Solo)</option>
               <option value="2">2 Spieler</option>
               <option value="3" selected>3 Spieler</option>
               <option value="4">4 Spieler</option>
@@ -212,7 +213,7 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Startpunkte</label>
-            <input id="localStartPoints" type="number" min="20" max="500" step="10" value="100"
+            <input id="localStartPoints" type="number" min="10" max="500" step="5" value="30"
               class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
           </div>
         </div>
@@ -244,7 +245,7 @@
             <h3 class="text-sm font-extrabold text-amber-400">Raum erstellen (Host)</h3>
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Startpunkte</label>
-              <input id="onlineStartPoints" type="number" min="20" max="500" step="10" value="100"
+              <input id="onlineStartPoints" type="number" min="10" max="500" step="5" value="30"
                 class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-sm" />
             </div>
             <button id="btnCreateRoom" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
@@ -642,7 +643,7 @@
       isPaused: false,
       pauseSecondsLeft: 5,
       loserName: '',
-      startPoints: 100
+      startPoints: 30
     };
 
     let lastStartWord = '';
@@ -666,37 +667,134 @@
       return copy;
     }
 
-    function initRandomizedChainPosition() {
-      const freshChains = assembleDynamicChains(WORD_POOL);
-      if (freshChains.length > 0) {
-        WORD_CHAINS = freshChains;
-      }
-      const indices = WORD_CHAINS.map((_, idx) => idx);
-      gameState.chainOrder = shuffleArray(indices);
-      gameState.chainOrderPos = 0;
+    let usedWordsSession = new Set();
+    let usedTransitionsSession = new Set();
+    let recentTargetWords = [];
 
-      for (let tries = 0; tries < 10; tries++) {
-        const cIdx = gameState.chainOrder[0];
-        const chain = WORD_CHAINS[cIdx];
-        const maxStart = Math.max(0, chain.length - 3);
-        const sIdx = Math.floor(Math.random() * (maxStart + 1));
-        if (chain[sIdx].word !== lastStartWord || WORD_CHAINS.length === 1) {
-          gameState.stepIndex = sIdx;
-          lastStartWord = chain[sIdx].word;
-          return;
+    function resetAntiRepeatMemory() {
+      usedWordsSession = new Set();
+      usedTransitionsSession = new Set();
+      recentTargetWords = [];
+    }
+
+    function buildAdjacencyGraph(pool) {
+      const uniqueMap = new Map();
+      for (const item of pool) {
+        if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
+        const w = item.word.trim().toUpperCase();
+        const h = item.hint.trim();
+        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
+          uniqueMap.set(w, { word: w, hint: h });
         }
-        gameState.chainOrder = shuffleArray(indices);
       }
-      gameState.stepIndex = 0;
+      const nodes = Array.from(uniqueMap.values());
+      const adj = new Map();
+      nodes.forEach(n => adj.set(n.word, []));
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = 0; j < nodes.length; j++) {
+          if (i === j) continue;
+          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+          if (diffs) {
+            adj.get(nodes[i].word).push({
+              nextWord: nodes[j].word,
+              changedIndices: diffs,
+              hint: nodes[j].hint
+            });
+          }
+        }
+      }
+      return { nodes, adj };
+    }
+
+    function pickNextNonRepeatingStep(currentWordOverride = null) {
+      const { nodes, adj } = buildAdjacencyGraph(WORD_POOL);
+      if (nodes.length < 2) {
+        return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
+      }
+
+      // Wenn alle Wörter der Session einmal dran waren, sanft zurücksetzen, aber letzte Wörter sperren
+      const availableStartNodes = nodes.filter(n => !usedWordsSession.has(n.word) && (adj.get(n.word) || []).length > 0);
+      if (availableStartNodes.length === 0) {
+        usedWordsSession.clear();
+        usedTransitionsSession.clear();
+      }
+
+      let baseWord = currentWordOverride;
+      if (!baseWord) {
+        const freshStarts = shuffleArray(nodes.filter(n => !usedWordsSession.has(n.word) && (adj.get(n.word) || []).length > 0));
+        const fallbackStarts = shuffleArray(nodes.filter(n => !recentTargetWords.includes(n.word) && (adj.get(n.word) || []).length > 0));
+        const startPool = freshStarts.length > 0 ? freshStarts : (fallbackStarts.length > 0 ? fallbackStarts : nodes);
+        baseWord = startPool[Math.floor(Math.random() * startPool.length)].word;
+      }
+
+      let candidates = (adj.get(baseWord) || []).filter(c => {
+        const edgeKey = `${baseWord}->${c.nextWord}`;
+        const reverseKey = `${c.nextWord}->${baseWord}`;
+        return !usedTransitionsSession.has(edgeKey) && !usedTransitionsSession.has(reverseKey);
+      });
+
+      // Bevorzuge Zielwörter, die noch nicht in dieser Session vorkamen und nicht kürzlich verwendet wurden
+      let best = candidates.filter(c => !usedWordsSession.has(c.nextWord) && !recentTargetWords.includes(c.nextWord));
+      if (best.length === 0) {
+        best = candidates.filter(c => !recentTargetWords.includes(c.nextWord));
+      }
+      if (best.length === 0) {
+        best = candidates;
+      }
+
+      // Falls von baseWord aus alle Kanten verbraucht sind: auf ein frisches Startwort wechseln (keine Schleife!)
+      if (best.length === 0) {
+        const freshNodes = shuffleArray(nodes.filter(n => !usedWordsSession.has(n.word) && n.word !== baseWord));
+        const nextStart = freshNodes[0] || nodes[Math.floor(Math.random() * nodes.length)];
+        const altCandidates = (adj.get(nextStart.word) || []).filter(c => !recentTargetWords.includes(c.nextWord));
+        const chosenAlt = (altCandidates.length > 0 ? shuffleArray(altCandidates)[0] : (adj.get(nextStart.word) || [])[0]);
+        if (chosenAlt) {
+          usedWordsSession.add(nextStart.word);
+          usedWordsSession.add(chosenAlt.nextWord);
+          usedTransitionsSession.add(`${nextStart.word}->${chosenAlt.nextWord}`);
+          recentTargetWords.push(chosenAlt.nextWord);
+          if (recentTargetWords.length > 12) recentTargetWords.shift();
+          return {
+            word: nextStart.word,
+            nextWord: chosenAlt.nextWord,
+            changedIndices: chosenAlt.changedIndices,
+            hint: chosenAlt.hint
+          };
+        }
+      }
+
+      const chosen = shuffleArray(best)[0];
+      usedWordsSession.add(baseWord);
+      usedWordsSession.add(chosen.nextWord);
+      usedTransitionsSession.add(`${baseWord}->${chosen.nextWord}`);
+      recentTargetWords.push(chosen.nextWord);
+      if (recentTargetWords.length > 12) recentTargetWords.shift();
+
+      return {
+        word: baseWord,
+        nextWord: chosen.nextWord,
+        changedIndices: chosen.changedIndices,
+        hint: chosen.hint
+      };
+    }
+
+    function initRandomizedChainPosition() {
+      resetAntiRepeatMemory();
+      const firstStep = pickNextNonRepeatingStep(null);
+      gameState.currentStep = firstStep;
+      gameState.syncedStep = firstStep;
+      lastStartWord = firstStep.word;
     }
 
     function getCurrentStep() {
       if (gameState.mode === 'online-guest' && gameState.syncedStep) {
         return gameState.syncedStep;
       }
-      const cIdx = gameState.chainOrder[gameState.chainOrderPos % gameState.chainOrder.length];
-      const chain = WORD_CHAINS[cIdx];
-      return chain[gameState.stepIndex % chain.length];
+      if (!gameState.currentStep) {
+        gameState.currentStep = pickNextNonRepeatingStep(null);
+      }
+      return gameState.currentStep;
     }
 
     // =========================================================================
@@ -1107,7 +1205,7 @@
 
     function broadcastState(sound = null, flip = false, shake = false) {
       if (gameState.mode !== 'online-host') return;
-      const currentStep = (gameState.status === 'playing' && WORD_CHAINS.length > 0) ? getCurrentStep() : null;
+      const currentStep = (gameState.status === 'playing') ? getCurrentStep() : null;
       const payload = {
         type: 'state',
         sound,
@@ -1274,27 +1372,19 @@
 
     function advanceToNextWord(switchPlayer = true) {
       gameState.currentInput = {};
-      const cIdx = gameState.chainOrder[gameState.chainOrderPos % gameState.chainOrder.length];
-      const chain = WORD_CHAINS[cIdx];
+      const prevStep = getCurrentStep();
+      // Ketteneffekt fortsetzen, solange es frische Übergänge gibt, sonst frischen Startpunkt wählen
+      const nextStep = pickNextNonRepeatingStep(prevStep ? prevStep.nextWord : null);
+      gameState.currentStep = nextStep;
+      gameState.syncedStep = nextStep;
 
-      if (gameState.stepIndex + 1 < chain.length) {
-        gameState.stepIndex++;
-      } else {
-        gameState.chainOrderPos++;
-        if (gameState.chainOrderPos >= gameState.chainOrder.length) {
-          gameState.chainOrder = shuffleArray(gameState.chainOrder);
-          gameState.chainOrderPos = 0;
-        }
-        gameState.stepIndex = 0;
-      }
-
-      if (switchPlayer) {
+      if (switchPlayer && gameState.players.length > 1) {
         gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
         renderGame(true);
         startTurnPause();
       } else {
         renderGame(true);
-        broadcastState('wrong', true, false);
+        broadcastState(switchPlayer ? 'pling' : 'wrong', true, false);
       }
     }
 
