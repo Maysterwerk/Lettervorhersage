@@ -691,6 +691,9 @@
     }
 
     function getCurrentStep() {
+      if (gameState.mode === 'online-guest' && gameState.syncedStep) {
+        return gameState.syncedStep;
+      }
       const cIdx = gameState.chainOrder[gameState.chainOrderPos % gameState.chainOrder.length];
       const chain = WORD_CHAINS[cIdx];
       return chain[gameState.stepIndex % chain.length];
@@ -1077,6 +1080,7 @@
 
     function broadcastState(sound = null, flip = false, shake = false) {
       if (gameState.mode !== 'online-host') return;
+      const currentStep = (gameState.status === 'playing' && WORD_CHAINS.length > 0) ? getCurrentStep() : null;
       const payload = {
         type: 'state',
         sound,
@@ -1089,6 +1093,7 @@
           chainOrder: gameState.chainOrder,
           chainOrderPos: gameState.chainOrderPos,
           stepIndex: gameState.stepIndex,
+          syncedStep: currentStep,
           currentInput: gameState.currentInput,
           isSolvedReveal: gameState.isSolvedReveal,
           isPaused: gameState.isPaused,
@@ -1279,28 +1284,36 @@
 
     function processKeyPress(key) {
       const step = getCurrentStep();
+      if (!step || !Array.isArray(step.changedIndices) || step.changedIndices.length === 0) return;
       const targets = step.changedIndices;
+      const inputMap = { ...(gameState.currentInput || {}) };
 
       if (key === 'BACKSPACE') {
         for (let i = targets.length - 1; i >= 0; i--) {
           const idx = targets[i];
-          if (gameState.currentInput[idx]) {
-            delete gameState.currentInput[idx];
+          if (inputMap[idx] !== undefined && inputMap[idx] !== '') {
+            delete inputMap[idx];
             break;
           }
         }
+        gameState.currentInput = inputMap;
         renderGame(false);
         broadcastState(null, false, false);
         return;
       }
 
-      for (const idx of targets) {
-        if (!gameState.currentInput[idx]) {
-          gameState.currentInput[idx] = key;
+      let placed = false;
+      for (let i = 0; i < targets.length; i++) {
+        const idx = targets[i];
+        if (!inputMap[idx]) {
+          inputMap[idx] = key;
+          placed = true;
           break;
         }
       }
+      if (!placed) return;
 
+      gameState.currentInput = inputMap;
       renderGame(false);
       broadcastState(null, false, false);
 
