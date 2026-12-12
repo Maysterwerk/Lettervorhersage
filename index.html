@@ -893,15 +893,23 @@
 
         conn.on('data', (data) => {
           guestConns[conn.peer] = conn;
+          if (data && data.id) guestConns[data.id] = conn;
           handleHostReceivedData(conn, data);
         });
 
         conn.on('close', () => {
-          delete guestConns[conn.peer];
-          gameState.players = gameState.players.filter(p => p.id !== conn.peer);
+          const closedId = conn.peer;
+          delete guestConns[closedId];
+          gameState.players = gameState.players.filter(p => p.id !== closedId && (!guestConns[p.id] || guestConns[p.id] !== conn));
           if (gameState.status === 'menu') {
             updateLobbyUI();
             broadcastLobby();
+          } else if (gameState.status === 'playing') {
+            if (gameState.activeIndex >= gameState.players.length) {
+              gameState.activeIndex = 0;
+            }
+            renderGame(false);
+            broadcastState(null, false, false);
           }
         });
       });
@@ -1056,7 +1064,11 @@
         updateLobbyUI();
       } else if (msg.type === 'state') {
         const prevStatus = gameState.status;
-        Object.assign(gameState, msg.state);
+        const nextState = msg.state || {};
+        if (Array.isArray(nextState.players)) {
+          gameState.players = nextState.players;
+        }
+        Object.assign(gameState, nextState);
 
         if (msg.sound) playSound(msg.sound);
 
@@ -1066,6 +1078,7 @@
           if (msg.shake) triggerShake();
           syncGuestPauseOverlay();
         } else if (gameState.status === 'gameover') {
+          document.getElementById('turnPauseOverlay').classList.add('hidden');
           showScreen('screenGameOver');
           renderGameOver();
         }
@@ -1074,8 +1087,22 @@
 
     function broadcastLobby() {
       if (gameState.mode !== 'online-host') return;
-      const payload = { type: 'lobby', players: gameState.players };
-      Object.values(guestConns).forEach(c => { if (c.open) c.send(payload); });
+      const payload = {
+        type: 'lobby',
+        players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score }))
+      };
+      sendToAllGuests(payload);
+    }
+
+    function sendToAllGuests(payload) {
+      const sent = new Set();
+      Object.values(guestConns).forEach(c => {
+        if (!c || sent.has(c)) return;
+        sent.add(c);
+        try {
+          if (c.open) c.send(payload);
+        } catch (e) {}
+      });
     }
 
     function broadcastState(sound = null, flip = false, shake = false) {
@@ -1088,20 +1115,20 @@
         shake,
         state: {
           status: gameState.status,
-          players: gameState.players,
+          players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
           activeIndex: gameState.activeIndex,
           chainOrder: gameState.chainOrder,
           chainOrderPos: gameState.chainOrderPos,
           stepIndex: gameState.stepIndex,
           syncedStep: currentStep,
-          currentInput: gameState.currentInput,
-          isSolvedReveal: gameState.isSolvedReveal,
-          isPaused: gameState.isPaused,
+          currentInput: { ...(gameState.currentInput || {}) },
+          isSolvedReveal: Boolean(gameState.isSolvedReveal),
+          isPaused: Boolean(gameState.isPaused),
           pauseSecondsLeft: gameState.pauseSecondsLeft,
           loserName: gameState.loserName
         }
       };
-      Object.values(guestConns).forEach(c => { if (c.open) c.send(payload); });
+      sendToAllGuests(payload);
     }
 
     function updateLobbyUI() {
