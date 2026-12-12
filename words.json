@@ -1,0 +1,606 @@
+{
+  "version": 1,
+  "description": "Kuratierter Wort-Pool für den dynamischen Ketten-Assembler von Lettervorhersage",
+  "words": [
+    {
+      "word": "PASTA",
+      "hint": "Italienische Nudeln"
+    },
+    {
+      "word": "PISTE",
+      "hint": "Abfahrt beim Skifahren"
+    },
+    {
+      "word": "HIRTE",
+      "hint": "Hütet Schafe"
+    },
+    {
+      "word": "HARFE",
+      "hint": "Großes Zupfinstrument"
+    },
+    {
+      "word": "KARTE",
+      "hint": "Landplan oder Eintrittsticket"
+    },
+    {
+      "word": "KANTE",
+      "hint": "Scharfer Rand"
+    },
+    {
+      "word": "TANTE",
+      "hint": "Schwester von Mutter oder Vater"
+    },
+    {
+      "word": "TANNE",
+      "hint": "Klassischer Weihnachtsbaum"
+    },
+    {
+      "word": "KANNE",
+      "hint": "Gefäß für Kaffee oder Tee"
+    },
+    {
+      "word": "SONNE",
+      "hint": "Stern am Taghimmel"
+    },
+    {
+      "word": "TONNE",
+      "hint": "1.000 Kilogramm oder Müllbehälter"
+    },
+    {
+      "word": "WONNE",
+      "hint": "Große Freude & Glückseligkeit"
+    },
+    {
+      "word": "NONNE",
+      "hint": "Ordensschwester im Kloster"
+    },
+    {
+      "word": "SORTE",
+      "hint": "Bestimmte Art oder Variante"
+    },
+    {
+      "word": "TORTE",
+      "hint": "Festlicher Sahnekuchen"
+    },
+    {
+      "word": "WORTE",
+      "hint": "Gesprochene Begriffe"
+    },
+    {
+      "word": "WERTE",
+      "hint": "Ideale oder Messzahlen"
+    },
+    {
+      "word": "FORST",
+      "hint": "Bewirtschafteter Wald"
+    },
+    {
+      "word": "DURST",
+      "hint": "Verlangen nach Wasser"
+    },
+    {
+      "word": "WURST",
+      "hint": "Herzhafter Brotbelag"
+    },
+    {
+      "word": "GUNST",
+      "hint": "Wohlwollen & Zuneigung"
+    },
+    {
+      "word": "KUNST",
+      "hint": "Malerei, Musik & Skulptur"
+    },
+    {
+      "word": "DUNST",
+      "hint": "Feiner Nebel oder Küchendampf"
+    },
+    {
+      "word": "STEIN",
+      "hint": "Hartes Mineral / Felsenstück"
+    },
+    {
+      "word": "STERN",
+      "hint": "Leuchtet nachts am Himmel"
+    },
+    {
+      "word": "STIRN",
+      "hint": "Obere Partie des Gesichts"
+    },
+    {
+      "word": "STIER",
+      "hint": "Sternzeichen & männliches Rind"
+    },
+    {
+      "word": "STIEL",
+      "hint": "Langer Griff eines Besens"
+    },
+    {
+      "word": "SPIEL",
+      "hint": "Brett-, Karten- oder Videospaß"
+    },
+    {
+      "word": "SPION",
+      "hint": "Geheimagent"
+    },
+    {
+      "word": "BETON",
+      "hint": "Grauer Baustoff aus Zement"
+    },
+    {
+      "word": "SALON",
+      "hint": "Friseurladen oder Empfangssaal"
+    },
+    {
+      "word": "BALON",
+      "hint": "Historische Korbball-Variante"
+    },
+    {
+      "word": "TRAUM",
+      "hint": "Erlebnis im Schlaf"
+    },
+    {
+      "word": "RAUCH",
+      "hint": "Steigt vom Lagerfeuer auf"
+    },
+    {
+      "word": "BAUCH",
+      "hint": "Körpermitte"
+    },
+    {
+      "word": "LAUCH",
+      "hint": "Porree-Gemüse"
+    },
+    {
+      "word": "TAUCH",
+      "hint": "Ab ins Wasser!"
+    },
+    {
+      "word": "TUSCH",
+      "hint": "Kurze Orchester-Fanfare"
+    },
+    {
+      "word": "BUSCH",
+      "hint": "Dichter Strauch im Garten"
+    },
+    {
+      "word": "FISCH",
+      "hint": "Tier mit Kiemen und Flossen"
+    },
+    {
+      "word": "TISCH",
+      "hint": "Möbelstück zum Essen oder Arbeiten"
+    },
+    {
+      "word": "WISCH",
+      "hint": "Schneller Wisch oder Zettel (ugs.)"
+    },
+    {
+      "word": "WOLKE",
+      "hint": "Schwebt weiß am Himmel"
+    },
+    {
+      "word": "WELLE",
+      "hint": "Wasserberg im Meer"
+    },
+    {
+      "word": "ZELLE",
+      "hint": "Kleinster Baustein des Lebens"
+    },
+    {
+      "word": "HELLE",
+      "hint": "Wach & klug (ugs.)"
+    },
+    {
+      "word": "KELLE",
+      "hint": "Großer Suppenlöffel"
+    },
+    {
+      "word": "KEULE",
+      "hint": "Gebratener Hähnchenschenkel"
+    },
+    {
+      "word": "BEULE",
+      "hint": "Delle nach einem Stoß"
+    },
+    {
+      "word": "MEILE",
+      "hint": "Englische Längeneinheit"
+    },
+    {
+      "word": "ZEILE",
+      "hint": "Waagerechte Linie im Text"
+    },
+    {
+      "word": "FEILE",
+      "hint": "Werkzeug für Fingernägel oder Metall"
+    },
+    {
+      "word": "WEILE",
+      "hint": "Kurzer Zeitraum"
+    },
+    {
+      "word": "LAGER",
+      "hint": "Vorratsraum oder Zeltplatz"
+    },
+    {
+      "word": "JÄGER",
+      "hint": "Waidmann im Wald"
+    },
+    {
+      "word": "NÄGEL",
+      "hint": "Werden mit dem Hammer eingeschlagen"
+    },
+    {
+      "word": "HÜGEL",
+      "hint": "Kleiner Berg"
+    },
+    {
+      "word": "ZÜGEL",
+      "hint": "Lenkriemen beim Reiten"
+    },
+    {
+      "word": "BÜGEL",
+      "hint": "Kleiderhalter im Schrank"
+    },
+    {
+      "word": "SEGEL",
+      "hint": "Windfänger am Boot"
+    },
+    {
+      "word": "REGEL",
+      "hint": "Feste Vorschrift im Spiel"
+    },
+    {
+      "word": "KEGEL",
+      "hint": "Wird beim Bowling umgeworfen"
+    },
+    {
+      "word": "PEGEL",
+      "hint": "Aktueller Wasserstand"
+    },
+    {
+      "word": "ENGEL",
+      "hint": "Himmlisches Wesen mit Flügeln"
+    },
+    {
+      "word": "ANGEL",
+      "hint": "Rute zum Fischen"
+    },
+    {
+      "word": "NAGEL",
+      "hint": "Metallstift oder Fingerspitze"
+    },
+    {
+      "word": "HAGEL",
+      "hint": "Eiskörner aus Gewitterwolken"
+    },
+    {
+      "word": "VOGEL",
+      "hint": "Gefiedertes Tier"
+    },
+    {
+      "word": "KUGEL",
+      "hint": "Perfekt runde 3D-Form"
+    },
+    {
+      "word": "APFEL",
+      "hint": "Knackiges Kernobst"
+    },
+    {
+      "word": "AMPEL",
+      "hint": "Regelt den Verkehr mit Rot, Gelb, Grün"
+    },
+    {
+      "word": "LEINE",
+      "hint": "Führseil für den Hund"
+    },
+    {
+      "word": "BEINE",
+      "hint": "Körperteile zum Laufen"
+    },
+    {
+      "word": "SEITE",
+      "hint": "Blatt im Buch oder Webseite"
+    },
+    {
+      "word": "WEITE",
+      "hint": "Große offene Entfernung"
+    },
+    {
+      "word": "BEUTE",
+      "hint": "Jagd- oder Raubgut"
+    },
+    {
+      "word": "LEUTE",
+      "hint": "Gruppe von Menschen"
+    },
+    {
+      "word": "HEUTE",
+      "hint": "Der gegenwärtige Tag"
+    },
+    {
+      "word": "MEUTE",
+      "hint": "Rudel von Jagdhunden"
+    },
+    {
+      "word": "GLANZ",
+      "hint": "Strahlendes Schimmern"
+    },
+    {
+      "word": "KRANZ",
+      "hint": "Geflochtener Blumenring"
+    },
+    {
+      "word": "GANZE",
+      "hint": "Vollständige Menge"
+    },
+    {
+      "word": "LANZE",
+      "hint": "Lange Stoßwaffe der Ritter"
+    },
+    {
+      "word": "TANZE",
+      "hint": "Ich bewege mich im Takt der Musik"
+    },
+    {
+      "word": "WANZE",
+      "hint": "Kleines Insekt oder Abhörgerät"
+    },
+    {
+      "word": "WALZE",
+      "hint": "Schwere Straßenbaumaschine"
+    },
+    {
+      "word": "SALZE",
+      "hint": "Chemische Verbindungen / Würzmittel"
+    },
+    {
+      "word": "MALZE",
+      "hint": "Gekeimtes Getreide fürs Bier"
+    },
+    {
+      "word": "FALZE",
+      "hint": "Scharfe Papierknicke"
+    },
+    {
+      "word": "LAMPE",
+      "hint": "Elektrische Lichtquelle"
+    },
+    {
+      "word": "RAMPE",
+      "hint": "Schräge Auffahrt"
+    },
+    {
+      "word": "RAUPE",
+      "hint": "Wird später zum Schmetterling"
+    },
+    {
+      "word": "PAUKE",
+      "hint": "Große Kesseltrommel"
+    },
+    {
+      "word": "LAUNE",
+      "hint": "Aktuelle Gemütsstimmung"
+    },
+    {
+      "word": "SAUNA",
+      "hint": "Finnisches Schwitzbad"
+    },
+    {
+      "word": "FAUNA",
+      "hint": "Gesamte Tierwelt eines Gebiets"
+    },
+    {
+      "word": "LAURA",
+      "hint": "Bekannter weiblicher Vorname"
+    },
+    {
+      "word": "KRISE",
+      "hint": "Schwierige Umbruchsituation"
+    },
+    {
+      "word": "BRISE",
+      "hint": "Leichter, frischer Wind"
+    },
+    {
+      "word": "PRISE",
+      "hint": "Kleine Menge Salz zwischen zwei Fingern"
+    },
+    {
+      "word": "RIESE",
+      "hint": "Sagenhaft großer Mensch"
+    },
+    {
+      "word": "WIESE",
+      "hint": "Grüne Grasfläche mit Blumen"
+    },
+    {
+      "word": "WEISE",
+      "hint": "Sehr klug und lebenserfahren"
+    },
+    {
+      "word": "REISE",
+      "hint": "Längere Urlaubsfahrt"
+    },
+    {
+      "word": "LEISE",
+      "hint": "Kaum hörbar, nicht laut"
+    },
+    {
+      "word": "MEISE",
+      "hint": "Kleiner gelb-blauer Singvogel"
+    },
+    {
+      "word": "NACHT",
+      "hint": "Dunkle Tageszeit zum Schlafen"
+    },
+    {
+      "word": "MACHT",
+      "hint": "Großer Einfluss & Stärke"
+    },
+    {
+      "word": "YACHT",
+      "hint": "Elegantes Luxusboot"
+    },
+    {
+      "word": "WACHT",
+      "hint": "Hält aufmerksam Ausschau"
+    },
+    {
+      "word": "PACHT",
+      "hint": "Miete für ein Grundstück"
+    },
+    {
+      "word": "SACHT",
+      "hint": "Vorsichtig & behutsam"
+    },
+    {
+      "word": "STROM",
+      "hint": "Elektrische Energie aus der Steckdose"
+    },
+    {
+      "word": "STURM",
+      "hint": "Sehr starker Wind"
+    },
+    {
+      "word": "BLATT",
+      "hint": "Grünes Teil am Baum oder Papierbogen"
+    },
+    {
+      "word": "GLATT",
+      "hint": "Völlig eben, wie Eis"
+    },
+    {
+      "word": "PLATT",
+      "hint": "Flachgedrückt oder ohne Luft"
+    },
+    {
+      "word": "PLATZ",
+      "hint": "Öffentlicher Ort oder Sitzgelegenheit"
+    },
+    {
+      "word": "KATZE",
+      "hint": "Schnurrendes Haustier"
+    },
+    {
+      "word": "TATZE",
+      "hint": "Große Pfote eines Bären"
+    },
+    {
+      "word": "MATTE",
+      "hint": "Weiche Turnunterlage"
+    },
+    {
+      "word": "RATTE",
+      "hint": "Intelligentes Nagetier mit langem Schwanz"
+    },
+    {
+      "word": "LATTE",
+      "hint": "Schmale Holzleiste oder Torpfosten"
+    },
+    {
+      "word": "WATTE",
+      "hint": "Weiche weiße Baumwollfasern"
+    },
+    {
+      "word": "LICHT",
+      "hint": "Helligkeit von Sonne oder Lampe"
+    },
+    {
+      "word": "SICHT",
+      "hint": "Ausblick oder Fernsicht"
+    },
+    {
+      "word": "DICHT",
+      "hint": "Lässt kein Wasser durch"
+    },
+    {
+      "word": "WICHT",
+      "hint": "Kleiner frecher Kobold"
+    },
+    {
+      "word": "GICHT",
+      "hint": "Schmerzhafte Gelenkerkrankung"
+    },
+    {
+      "word": "NICHT",
+      "hint": "Wort zur Verneinung"
+    },
+    {
+      "word": "ZUCHT",
+      "hint": "Gezielte Aufzucht von Tieren"
+    },
+    {
+      "word": "BUCHT",
+      "hint": "Geschützter Meeresarm"
+    },
+    {
+      "word": "SUCHT",
+      "hint": "Starke Abhängigkeit"
+    },
+    {
+      "word": "WUCHT",
+      "hint": "Enorme Schwungkraft"
+    },
+    {
+      "word": "BRIEF",
+      "hint": "Schriftliche Post im Umschlag"
+    },
+    {
+      "word": "GRIFF",
+      "hint": "Klinke zum Öffnen einer Tür"
+    },
+    {
+      "word": "KASSE",
+      "hint": "Bezahlstation im Supermarkt"
+    },
+    {
+      "word": "TASSE",
+      "hint": "Henkelgefäß für heißen Kaffee"
+    },
+    {
+      "word": "MASSE",
+      "hint": "Große Menge oder physikalische Größe"
+    },
+    {
+      "word": "GASSE",
+      "hint": "Sehr schmale Altstadtstraße"
+    },
+    {
+      "word": "RASSE",
+      "hint": "Bestimmte Hunde- oder Pferdeart"
+    },
+    {
+      "word": "KRAUT",
+      "hint": "Würzpflanze oder Kohl"
+    },
+    {
+      "word": "BRAUT",
+      "hint": "Frau in Weiß bei der Hochzeit"
+    },
+    {
+      "word": "TRAUT",
+      "hint": "Wagt sich oder heimelig"
+    },
+    {
+      "word": "STAAT",
+      "hint": "Souveränes Land mit Regierung"
+    },
+    {
+      "word": "DRAHT",
+      "hint": "Dünner biegsamer Metallfaden"
+    },
+    {
+      "word": "FAHRT",
+      "hint": "Reise mit Auto, Bahn oder Schiff"
+    },
+    {
+      "word": "MARKT",
+      "hint": "Handelsplatz mit Ständen"
+    },
+    {
+      "word": "KRAFT",
+      "hint": "Körperliche Stärke oder Energie"
+    }
+  ]
+}
