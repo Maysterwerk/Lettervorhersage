@@ -996,10 +996,14 @@
         });
 
         conn.on('close', () => {
-          const closedId = conn.peer;
-          delete guestConns[closedId];
-          gameState.players = gameState.players.filter(p => p.id !== closedId && (!guestConns[p.id] || guestConns[p.id] !== conn));
+          Object.keys(guestConns).forEach((key) => {
+            if (guestConns[key] === conn) {
+              delete guestConns[key];
+            }
+          });
           if (gameState.status === 'menu') {
+            const activeConns = new Set(Object.values(guestConns));
+            gameState.players = gameState.players.filter((p, idx) => idx === 0 || activeConns.has(guestConns[p.id]));
             updateLobbyUI();
             broadcastLobby();
           } else if (gameState.status === 'playing') {
