@@ -11,6 +11,11 @@
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    if (typeof window.Peer === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');
+    }
+  </script>
 
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap');
@@ -849,18 +854,28 @@
     }
 
     // =========================================================================
-    // 7. ONLINE-RAUM (PEERJS MULTIPLAYER)
+    // 7. ONLINE-RAUM (PEERJS MULTIPLAYER – ROBUSTE MOBILFUNK/WLAN-VERBINDUNG)
     // =========================================================================
-    const PEER_PREFIX = 'lv-party-2026-';
+    const PEER_PREFIX = 'lv-show-2026-';
     const PEER_CONFIG = {
-      debug: 0,
+      host: '0.peerjs.com',
+      port: 443,
+      path: '/',
+      secure: true,
+      debug: 1,
       config: {
         iceServers: [
           { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' }
-        ]
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ],
+        iceCandidatePoolSize: 10
       }
     };
+
+    let pingInterval = null;
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -871,6 +886,7 @@
 
     function cleanupPeer() {
       if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+      if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
       Object.values(guestConns).forEach(c => { try { c.close(); } catch (e) {} });
       guestConns = {};
       if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
@@ -890,6 +906,12 @@
     function createOnlineRoom() {
       ensureAudio();
       cleanupPeer();
+
+      if (typeof window.Peer === 'undefined') {
+        setOnlineStatus('PeerJS-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.', true);
+        return;
+      }
+
       const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
       const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 100));
 
@@ -899,13 +921,18 @@
 
       document.getElementById('onlineChoicePanel').classList.add('hidden');
       document.getElementById('onlineLobbyPanel').classList.add('hidden');
-      setOnlineStatus('Erstelle Online-Raum...', false);
+      setOnlineStatus('Erstelle Online-Raum auf PeerJS-Server...', false);
 
-      peer = new Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
+      try {
+        peer = new Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
+      } catch (e) {
+        setOnlineStatus('PeerJS-Startfehler: ' + e.message, true);
+        return;
+      }
 
       connectTimeout = setTimeout(() => {
-        setOnlineStatus('Verbindung zum PeerJS-Server dauert zu lange. Prüfe deine Internetverbindung.', true);
-      }, 10000);
+        setOnlineStatus('Signalisierungs-Server (0.peerjs.com) antwortet nicht. Bitte erneut versuchen.', true);
+      }, 15000);
 
       peer.on('open', (id) => {
         clearTimeout(connectTimeout);
@@ -917,12 +944,26 @@
         document.getElementById('btnStartOnlineGame').classList.remove('hidden');
         document.getElementById('guestWaitHint').classList.add('hidden');
         updateLobbyUI();
+
+        pingInterval = setInterval(() => {
+          if (peer && peer.disconnected && !peer.destroyed) {
+            try { peer.reconnect(); } catch (e) {}
+          }
+        }, 5000);
       });
 
       peer.on('connection', (conn) => {
+        const registerGuestConn = () => {
+          guestConns[conn.peer] = conn;
+        };
+        if (conn.open) registerGuestConn();
+        conn.on('open', registerGuestConn);
+
         conn.on('data', (data) => {
+          guestConns[conn.peer] = conn;
           handleHostReceivedData(conn, data);
         });
+
         conn.on('close', () => {
           delete guestConns[conn.peer];
           gameState.players = gameState.players.filter(p => p.id !== conn.peer);
@@ -935,15 +976,25 @@
 
       peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        setOnlineStatus('Fehler beim Erstellen des Raums: ' + (err.type || err.message), true);
+        if (err.type === 'unavailable-id') {
+          createOnlineRoom();
+          return;
+        }
+        setOnlineStatus('Verbindungsfehler (' + (err.type || err.message) + '). Bitte erneut versuchen.', true);
       });
     }
 
     function joinOnlineRoom() {
       ensureAudio();
       cleanupPeer();
+
+      if (typeof window.Peer === 'undefined') {
+        setOnlineStatus('PeerJS-Bibliothek konnte nicht geladen werden. Bitte Seite neu laden.', true);
+        return;
+      }
+
       const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
-      const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase();
+      const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 
       if (code.length !== 4) {
         alert('Bitte gib einen 4-stelligen Raum-Code ein.');
@@ -955,17 +1006,38 @@
 
       document.getElementById('onlineChoicePanel').classList.add('hidden');
       document.getElementById('onlineLobbyPanel').classList.add('hidden');
-      setOnlineStatus(`Verbinde mit Raum ${code}...`, false);
+      setOnlineStatus(`1/2 Verbinde mit Server für Raum ${code}...`, false);
 
-      peer = new Peer(PEER_CONFIG);
+      try {
+        peer = new Peer(PEER_CONFIG);
+      } catch (e) {
+        setOnlineStatus('PeerJS-Startfehler: ' + e.message, true);
+        return;
+      }
 
       connectTimeout = setTimeout(() => {
-        setOnlineStatus(`Raum ${code} nicht erreichbar. Ist der Code richtig?`, true);
-      }, 10000);
+        setOnlineStatus(`Zeitüberschreitung beim Verbinden mit Raum ${code}. Prüfe den Code oder ob beide Geräte im selben WLAN/Netz stabil online sind.`, true);
+      }, 16000);
 
       peer.on('open', (id) => {
         myPeerId = id;
-        hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
+        setOnlineStatus(`2/2 Suche Raum ${code} und baue Direktverbindung auf...`, false);
+
+        hostConn = peer.connect(PEER_PREFIX + code, {
+          reliable: true,
+          serialization: 'json'
+        });
+
+        let joinedConfirmed = false;
+        const sendJoinRetry = setInterval(() => {
+          if (joinedConfirmed || !hostConn) {
+            clearInterval(sendJoinRetry);
+            return;
+          }
+          if (hostConn.open) {
+            hostConn.send({ type: 'join', id: myPeerId, name: guestName });
+          }
+        }, 1200);
 
         hostConn.on('open', () => {
           clearTimeout(connectTimeout);
@@ -978,23 +1050,30 @@
         });
 
         hostConn.on('data', (msg) => {
+          joinedConfirmed = true;
+          clearInterval(sendJoinRetry);
           handleGuestReceivedData(msg);
         });
 
         hostConn.on('close', () => {
+          clearInterval(sendJoinRetry);
           alert('Die Verbindung zum Host wurde getrennt.');
           returnToMenu();
         });
 
-        hostConn.on('error', () => {
+        hostConn.on('error', (err) => {
+          clearInterval(sendJoinRetry);
           clearTimeout(connectTimeout);
-          setOnlineStatus('Verbindung zum Raum fehlgeschlagen.', true);
+          setOnlineStatus('Direktverbindung zum Raum fehlgeschlagen (' + (err.type || 'WebRTC') + ').', true);
         });
       });
 
       peer.on('error', (err) => {
         clearTimeout(connectTimeout);
-        setOnlineStatus('Raum nicht gefunden (' + (err.type || 'Fehler') + ').', true);
+        const msg = err.type === 'peer-unavailable'
+          ? `Raum "${code}" wurde nicht gefunden. Bitte Code beim Host prüfen.`
+          : `Server-Fehler (${err.type || err.message}).`;
+        setOnlineStatus(msg, true);
       });
     }
 
@@ -1007,11 +1086,13 @@
           return;
         }
         guestConns[data.id] = conn;
-        gameState.players.push({
-          id: data.id,
-          name: (data.name || 'Spieler').slice(0, 14),
-          score: gameState.startPoints
-        });
+        if (!gameState.players.some(p => p.id === data.id)) {
+          gameState.players.push({
+            id: data.id,
+            name: (data.name || 'Spieler').slice(0, 14),
+            score: gameState.startPoints
+          });
+        }
         updateLobbyUI();
         broadcastLobby();
       } else if (data.type === 'key') {
