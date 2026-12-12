@@ -10,10 +10,10 @@
   <title>Lettervorhersage – Das Party-Wortspiel</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    if (typeof window.Peer === 'undefined') {
-      document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');
+    if (typeof window.supabase === 'undefined') {
+      document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
     }
   </script>
 
@@ -167,7 +167,7 @@
         <button id="btnModeOnline" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-cyan-400/80 transition shadow-xl active:scale-[0.98]">
           <div class="flex items-center justify-between mb-2">
             <span class="text-2xl">🌐</span>
-            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">PeerJS Live</span>
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Supabase Live</span>
           </div>
           <h3 class="text-lg font-extrabold text-white group-hover:text-cyan-300 transition">Online-Raum</h3>
           <p class="text-xs text-slate-400 mt-1">Jeder spielt auf seinem eigenen Smartphone mit 4-stelligem Raum-Code.</p>
@@ -229,11 +229,36 @@
     <!-- 3. ONLINE LOBBY -->
     <section id="screenOnlineSetup" class="hidden space-y-4 my-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-xl font-black text-white">Online-Raum</h2>
+        <h2 class="text-xl font-black text-white">Online-Raum <span class="text-xs font-bold text-emerald-400 align-middle">· Supabase Realtime</span></h2>
         <button id="btnBackFromOnline" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">← Zurück</button>
       </div>
 
       <div id="onlineChoicePanel" class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
+        <details id="supabaseConfigDetails" class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-xs">
+          <summary class="cursor-pointer font-bold text-emerald-400 flex items-center justify-between">
+            <span>⚙️ Supabase-Verbindung (<span id="sbConfigBadge">Bereit ✓</span>)</span>
+            <span class="text-[11px] text-slate-400">Details</span>
+          </summary>
+          <div class="mt-3 space-y-2.5 pt-2 border-t border-slate-800">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Deine <strong>Supabase Project URL</strong> und der <strong>Publishable / Anon Key</strong> sind bereits fest hinterlegt. Optional kannst du sie hier überschreiben.
+            </p>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Project URL</label>
+              <input id="sbUrlInput" type="url" placeholder="https://xyzcompany.supabase.co"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Anon / Publishable Key</label>
+              <input id="sbKeyInput" type="text" placeholder="sb_publishable_..."
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <button id="btnSaveSbConfig" type="button" class="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-bold text-xs transition">
+              Zugangsdaten speichern
+            </button>
+          </div>
+        </details>
+
         <div>
           <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Dein Spielername</label>
           <input id="onlinePlayerName" type="text" maxlength="14" placeholder="z. B. Alex"
@@ -303,33 +328,27 @@
 
     <!-- 4. AKTIVES SPIELFELD -->
     <section id="screenGame" class="hidden flex-col justify-between space-y-3 my-auto relative">
-      <!-- Spieler-Leiste -->
       <div id="scoreboard" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
 
-      <!-- Status-Banner -->
       <div class="text-center">
         <span id="turnBanner" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
           Du bist dran!
         </span>
       </div>
 
-      <!-- 5 Buchstaben-Kacheln -->
       <div id="wordTilesRow" class="flex justify-center items-center gap-2 sm:gap-3 py-1"></div>
 
-      <!-- Hinweis-Karte -->
       <div class="mx-auto w-full max-w-md p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/35 text-center shadow-lg">
         <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-400 mb-0.5">Hinweis</p>
         <p id="hintText" class="text-lg sm:text-xl font-black text-white tracking-wide">---</p>
       </div>
 
-      <!-- Überspringen -->
       <div class="flex justify-center">
         <button id="btnSkip" class="px-4 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-300 text-xs font-bold tracking-wide active:scale-95 transition">
           Überspringen (-5 Sek. Strafe)
         </button>
       </div>
 
-      <!-- QWERTZ-Bildschirmtastatur -->
       <div id="keyboardContainer" class="pt-1 space-y-1.5 select-none"></div>
 
       <!-- Spielerwechsel-Pause Overlay -->
@@ -379,7 +398,13 @@
 
   <script>
     // =========================================================================
-    // 1. PWA SETUP (GitHub-Pages kompatibles Manifest & Network-First SW)
+    // SUPABASE REALTIME KONFIGURATION
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://uzfibxkffiozzvprkxpo.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_sKLWHpkoITaJ76Qp_Ek7tQ_xCogxVnq';
+
+    // =========================================================================
+    // 1. PWA SETUP
     // =========================================================================
     (function setupPWA() {
       try {
@@ -421,9 +446,7 @@
           const swBlob = new Blob([swCode], { type: 'application/javascript' });
           navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
         }
-      } catch (e) {
-        console.warn('PWA-Setup übersprungen:', e);
-      }
+      } catch (e) {}
     })();
 
     let deferredInstallPrompt = null;
@@ -454,9 +477,7 @@
       return (diffs.length >= 1 && diffs.length <= 2) ? diffs : null;
     }
 
-    // Baut aus einem flachen Wort-Pool (word + hint) dynamisch verschachtelte Ketten auf
     function assembleDynamicChains(pool) {
-      // 1. Pool validieren & bereinigen
       const uniqueMap = new Map();
       for (const item of pool) {
         if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
@@ -469,7 +490,6 @@
       const nodes = Array.from(uniqueMap.values());
       if (nodes.length < 2) return [];
 
-      // 2. Nachbarschaftsgraph aufbauen (alle Paare mit 1 oder 2 Buchstaben Unterschied)
       const adj = new Map();
       nodes.forEach(n => adj.set(n.word, []));
 
@@ -487,7 +507,6 @@
         }
       }
 
-      // 3. Zufällige, möglichst lange Ketten ohne unmittelbare Wiederholungen generieren
       const shuffledStarts = shuffleArray(nodes.filter(n => adj.get(n.word).length > 0));
       const assembledChains = [];
       const usedTransitions = new Set();
@@ -499,7 +518,6 @@
 
         while (steps.length < 14) {
           const candidates = adj.get(currentWord) || [];
-          // Bevorzuge unbesuchte Zielwörter und ungenutzte Übergänge; mische 1er- und 2er-Änderungen
           const fresh = candidates.filter(c => !visitedInChain.has(c.nextWord));
           if (fresh.length === 0) break;
 
@@ -541,9 +559,7 @@
           updatePoolStatusBadge();
           return;
         }
-      } catch (err) {
-        console.info('words.json nicht extern geladen (nutze Basis-Pool):', err.message);
-      }
+      } catch (err) {}
       WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
       wordPoolSource = `Basis-Pool (${FALLBACK_WORD_POOL.length} Wörter)`;
       updatePoolStatusBadge();
@@ -556,7 +572,6 @@
       }
     }
 
-    // Initiale Ketten sofort aus Basis-Pool bauen, danach asynchron words.json nachladen
     WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
 
     // =========================================================================
@@ -650,13 +665,14 @@
     let clockInterval = null;
     let pauseInterval = null;
 
-    // PeerJS Variablen
-    let peer = null;
+    // Supabase Realtime Variablen
+    let supabaseClient = null;
+    let roomChannel = null;
     let myPeerId = '';
     let roomCode = '';
-    let hostConn = null;
-    let guestConns = {};
     let connectTimeout = null;
+    let guestJoinRetryInterval = null;
+    let hostHeartbeatInterval = null;
 
     function shuffleArray(arr) {
       const copy = [...arr];
@@ -713,7 +729,6 @@
         return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
       }
 
-      // Wenn alle Wörter der Session einmal dran waren, sanft zurücksetzen, aber letzte Wörter sperren
       const availableStartNodes = nodes.filter(n => !usedWordsSession.has(n.word) && (adj.get(n.word) || []).length > 0);
       if (availableStartNodes.length === 0) {
         usedWordsSession.clear();
@@ -734,16 +749,10 @@
         return !usedTransitionsSession.has(edgeKey) && !usedTransitionsSession.has(reverseKey);
       });
 
-      // Bevorzuge Zielwörter, die noch nicht in dieser Session vorkamen und nicht kürzlich verwendet wurden
       let best = candidates.filter(c => !usedWordsSession.has(c.nextWord) && !recentTargetWords.includes(c.nextWord));
-      if (best.length === 0) {
-        best = candidates.filter(c => !recentTargetWords.includes(c.nextWord));
-      }
-      if (best.length === 0) {
-        best = candidates;
-      }
+      if (best.length === 0) best = candidates.filter(c => !recentTargetWords.includes(c.nextWord));
+      if (best.length === 0) best = candidates;
 
-      // Falls von baseWord aus alle Kanten verbraucht sind: auf ein frisches Startwort wechseln (keine Schleife!)
       if (best.length === 0) {
         const freshNodes = shuffleArray(nodes.filter(n => !usedWordsSession.has(n.word) && n.word !== baseWord));
         const nextStart = freshNodes[0] || nodes[Math.floor(Math.random() * nodes.length)];
@@ -829,7 +838,7 @@
 
     function returnToMenu() {
       stopAllTimers();
-      cleanupPeer();
+      cleanupOnlineSession();
       gameState.status = 'menu';
       gameState.isPaused = false;
       gameState.isSolvedReveal = false;
@@ -860,7 +869,7 @@
     function startLocalGame() {
       ensureAudio();
       const inputs = Array.from(document.getElementById('localNamesContainer').querySelectorAll('input'));
-      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('localStartPoints').value, 10) || 100));
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('localStartPoints').value, 10) || 30));
 
       const players = inputs.map((inp, idx) => ({
         id: 'local-' + idx,
@@ -884,28 +893,12 @@
     }
 
     // =========================================================================
-    // 7. ONLINE-RAUM (PEERJS MULTIPLAYER – ROBUSTE MOBILFUNK/WLAN-VERBINDUNG)
+    // 7. ONLINE-RAUM (SUPABASE REALTIME: BROADCAST + PRESENCE)
     // =========================================================================
-    const PEER_PREFIX = 'lv-show-2026-';
-    const PEER_CONFIG = {
-      host: '0.peerjs.com',
-      port: 443,
-      path: '/',
-      secure: true,
-      debug: 1,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' },
-          { urls: 'stun:stun3.l.google.com:19302' },
-          { urls: 'stun:global.stun.twilio.com:3478' }
-        ],
-        iceCandidatePoolSize: 10
-      }
-    };
-
-    let pingInterval = null;
+    function generateClientId() {
+      if (window.crypto && crypto.randomUUID) return 'p-' + crypto.randomUUID();
+      return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
 
     function generateRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -914,13 +907,75 @@
       return code;
     }
 
-    function cleanupPeer() {
+    function getSupabaseCredentials() {
+      const savedUrl = (localStorage.getItem('lv_sb_url') || '').trim();
+      const savedKey = (localStorage.getItem('lv_sb_key') || '').trim();
+      const url = DEFAULT_SUPABASE_URL.trim() || savedUrl;
+      const key = DEFAULT_SUPABASE_ANON_KEY.trim() || savedKey;
+      return { url, key };
+    }
+
+    function refreshSupabaseConfigUI() {
+      const { url, key } = getSupabaseCredentials();
+      const urlInp = document.getElementById('sbUrlInput');
+      const keyInp = document.getElementById('sbKeyInput');
+      const badge = document.getElementById('sbConfigBadge');
+      const details = document.getElementById('supabaseConfigDetails');
+      if (urlInp && !urlInp.value) urlInp.value = url;
+      if (keyInp && !keyInp.value) keyInp.value = key;
+      if (url && key) {
+        if (badge) {
+          badge.textContent = 'Bereit ✓';
+          badge.className = 'text-emerald-400';
+        }
+        if (details) details.open = false;
+      } else {
+        if (badge) {
+          badge.textContent = 'Bitte einmal eintragen';
+          badge.className = 'text-amber-400';
+        }
+        if (details) details.open = true;
+      }
+    }
+
+    function initSupabaseClient() {
+      if (typeof window.supabase === 'undefined' || !window.supabase.createClient) {
+        setOnlineStatus('Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.', true);
+        return null;
+      }
+      const { url, key } = getSupabaseCredentials();
+      if (!url || !key) {
+        const details = document.getElementById('supabaseConfigDetails');
+        if (details) details.open = true;
+        setOnlineStatus('Bitte zuerst oben deine Supabase Project URL und den Key eintragen.', false);
+        return null;
+      }
+      try {
+        supabaseClient = window.supabase.createClient(url, key, {
+          realtime: {
+            params: {
+              eventsPerSecond: 20
+            }
+          }
+        });
+        return supabaseClient;
+      } catch (err) {
+        setOnlineStatus('Ungültige Supabase-Zugangsdaten: ' + err.message, true);
+        return null;
+      }
+    }
+
+    function cleanupOnlineSession() {
       if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
-      if (pingInterval) { clearInterval(pingInterval); pingInterval = null; }
-      Object.values(guestConns).forEach(c => { try { c.close(); } catch (e) {} });
-      guestConns = {};
-      if (hostConn) { try { hostConn.close(); } catch (e) {} hostConn = null; }
-      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+      if (hostHeartbeatInterval) { clearInterval(hostHeartbeatInterval); hostHeartbeatInterval = null; }
+      if (roomChannel && supabaseClient) {
+        try {
+          roomChannel.untrack();
+          supabaseClient.removeChannel(roomChannel);
+        } catch (e) {}
+      }
+      roomChannel = null;
     }
 
     function setOnlineStatus(msg, showRetry = false) {
@@ -933,107 +988,116 @@
       else retry.classList.add('hidden');
     }
 
+    function sendGuestEvent(eventName, payload) {
+      if (!roomChannel) return;
+      roomChannel.send({
+        type: 'broadcast',
+        event: eventName,
+        payload: { ...payload, id: myPeerId }
+      }).catch(() => {});
+    }
+
     function createOnlineRoom() {
       ensureAudio();
-      cleanupPeer();
+      cleanupOnlineSession();
 
-      if (typeof window.Peer === 'undefined') {
-        setOnlineStatus('PeerJS-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.', true);
-        return;
-      }
+      const client = initSupabaseClient();
+      if (!client) return;
 
       const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
-      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 100));
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 30));
 
       roomCode = generateRoomCode();
+      myPeerId = generateClientId();
       gameState.mode = 'online-host';
+      gameState.status = 'menu';
       gameState.startPoints = startPts;
+      gameState.players = [{ id: myPeerId, name: hostName, score: startPts }];
 
       document.getElementById('onlineChoicePanel').classList.add('hidden');
       document.getElementById('onlineLobbyPanel').classList.add('hidden');
-      setOnlineStatus('Erstelle Online-Raum auf PeerJS-Server...', false);
-
-      try {
-        peer = new Peer(PEER_PREFIX + roomCode, PEER_CONFIG);
-      } catch (e) {
-        setOnlineStatus('PeerJS-Startfehler: ' + e.message, true);
-        return;
-      }
+      setOnlineStatus(`Erstelle Raum ${roomCode} über Supabase Realtime...`, false);
 
       connectTimeout = setTimeout(() => {
-        setOnlineStatus('Signalisierungs-Server (0.peerjs.com) antwortet nicht. Bitte erneut versuchen.', true);
-      }, 15000);
+        setOnlineStatus('Zeitüberschreitung beim Verbinden mit Supabase. Prüfe URL/Key und Internetverbindung.', true);
+      }, 12000);
 
-      peer.on('open', (id) => {
-        clearTimeout(connectTimeout);
-        myPeerId = id;
-        gameState.players = [{ id: myPeerId, name: hostName, score: startPts }];
-        document.getElementById('onlineStatusBox').classList.add('hidden');
-        document.getElementById('onlineLobbyPanel').classList.remove('hidden');
-        document.getElementById('lobbyRoomCode').textContent = roomCode;
-        document.getElementById('btnStartOnlineGame').classList.remove('hidden');
-        document.getElementById('guestWaitHint').classList.add('hidden');
-        updateLobbyUI();
-
-        pingInterval = setInterval(() => {
-          if (peer && peer.disconnected && !peer.destroyed) {
-            try { peer.reconnect(); } catch (e) {}
-          }
-        }, 5000);
+      roomChannel = client.channel(`lv-room-${roomCode}`, {
+        config: {
+          broadcast: { self: false, ack: false },
+          presence: { key: myPeerId }
+        }
       });
 
-      peer.on('connection', (conn) => {
-        const registerGuestConn = () => {
-          guestConns[conn.peer] = conn;
-        };
-        if (conn.open) registerGuestConn();
-        conn.on('open', registerGuestConn);
-
-        conn.on('data', (data) => {
-          guestConns[conn.peer] = conn;
-          if (data && data.id) guestConns[data.id] = conn;
-          handleHostReceivedData(conn, data);
-        });
-
-        conn.on('close', () => {
-          Object.keys(guestConns).forEach((key) => {
-            if (guestConns[key] === conn) {
-              delete guestConns[key];
+      roomChannel
+        .on('broadcast', { event: 'join' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'join', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'key' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'key', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'skip' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'skip', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'readyNow' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'readyNow', ...(payload || {}) });
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const state = roomChannel.presenceState();
+          Object.entries(state).forEach(([peerKey, metas]) => {
+            if (!Array.isArray(metas) || metas.length === 0) return;
+            const meta = metas[metas.length - 1];
+            if (meta && meta.role === 'guest' && gameState.status === 'menu' && gameState.players.length < 6) {
+              if (!gameState.players.some(p => p.id === peerKey)) {
+                gameState.players.push({
+                  id: peerKey,
+                  name: (meta.name || 'Spieler').slice(0, 14),
+                  score: gameState.startPoints
+                });
+              }
             }
           });
           if (gameState.status === 'menu') {
-            const activeConns = new Set(Object.values(guestConns));
-            gameState.players = gameState.players.filter((p, idx) => idx === 0 || activeConns.has(guestConns[p.id]));
             updateLobbyUI();
             broadcastLobby();
-          } else if (gameState.status === 'playing') {
-            if (gameState.activeIndex >= gameState.players.length) {
-              gameState.activeIndex = 0;
-            }
-            renderGame(false);
-            broadcastState(null, false, false);
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            clearTimeout(connectTimeout);
+            await roomChannel.track({
+              role: 'host',
+              name: hostName,
+              joinedAt: Date.now()
+            });
+
+            document.getElementById('onlineStatusBox').classList.add('hidden');
+            document.getElementById('onlineLobbyPanel').classList.remove('hidden');
+            document.getElementById('lobbyRoomCode').textContent = roomCode;
+            document.getElementById('btnStartOnlineGame').classList.remove('hidden');
+            document.getElementById('guestWaitHint').classList.add('hidden');
+            updateLobbyUI();
+
+            hostHeartbeatInterval = setInterval(() => {
+              if (gameState.status === 'menu') {
+                broadcastLobby();
+              } else if (gameState.status === 'playing' && !gameState.isPaused) {
+                broadcastState(null, false, false);
+              }
+            }, 2500);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            clearTimeout(connectTimeout);
+            setOnlineStatus(`Verbindungsfehler (${status}). Bitte Zugangsdaten & Netz prüfen.`, true);
           }
         });
-      });
-
-      peer.on('error', (err) => {
-        clearTimeout(connectTimeout);
-        if (err.type === 'unavailable-id') {
-          createOnlineRoom();
-          return;
-        }
-        setOnlineStatus('Verbindungsfehler (' + (err.type || err.message) + '). Bitte erneut versuchen.', true);
-      });
     }
 
     function joinOnlineRoom() {
       ensureAudio();
-      cleanupPeer();
+      cleanupOnlineSession();
 
-      if (typeof window.Peer === 'undefined') {
-        setOnlineStatus('PeerJS-Bibliothek konnte nicht geladen werden. Bitte Seite neu laden.', true);
-        return;
-      }
+      const client = initSupabaseClient();
+      if (!client) return;
 
       const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
       const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1044,90 +1108,111 @@
       }
 
       roomCode = code;
+      myPeerId = generateClientId();
       gameState.mode = 'online-guest';
+      gameState.status = 'menu';
 
       document.getElementById('onlineChoicePanel').classList.add('hidden');
       document.getElementById('onlineLobbyPanel').classList.add('hidden');
-      setOnlineStatus(`1/2 Verbinde mit Server für Raum ${code}...`, false);
+      setOnlineStatus(`Suche Raum ${code} über Supabase Realtime...`, false);
 
-      try {
-        peer = new Peer(PEER_CONFIG);
-      } catch (e) {
-        setOnlineStatus('PeerJS-Startfehler: ' + e.message, true);
-        return;
-      }
+      let hostConfirmed = false;
 
       connectTimeout = setTimeout(() => {
-        setOnlineStatus(`Zeitüberschreitung beim Verbinden mit Raum ${code}. Prüfe den Code oder ob beide Geräte im selben WLAN/Netz stabil online sind.`, true);
-      }, 16000);
+        if (!hostConfirmed) {
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          setOnlineStatus(`Raum "${code}" wurde nicht gefunden oder Host antwortet nicht. Bitte Code beim Host prüfen.`, true);
+        }
+      }, 12000);
 
-      peer.on('open', (id) => {
-        myPeerId = id;
-        setOnlineStatus(`2/2 Suche Raum ${code} und baue Direktverbindung auf...`, false);
-
-        hostConn = peer.connect(PEER_PREFIX + code, {
-          reliable: true,
-          serialization: 'json'
-        });
-
-        let joinedConfirmed = false;
-        const sendJoinRetry = setInterval(() => {
-          if (joinedConfirmed || !hostConn) {
-            clearInterval(sendJoinRetry);
-            return;
-          }
-          if (hostConn.open) {
-            hostConn.send({ type: 'join', id: myPeerId, name: guestName });
-          }
-        }, 1200);
-
-        hostConn.on('open', () => {
-          clearTimeout(connectTimeout);
-          hostConn.send({ type: 'join', id: myPeerId, name: guestName });
-          document.getElementById('onlineStatusBox').classList.add('hidden');
-          document.getElementById('onlineLobbyPanel').classList.remove('hidden');
-          document.getElementById('lobbyRoomCode').textContent = code;
-          document.getElementById('btnStartOnlineGame').classList.add('hidden');
-          document.getElementById('guestWaitHint').classList.remove('hidden');
-        });
-
-        hostConn.on('data', (msg) => {
-          joinedConfirmed = true;
-          clearInterval(sendJoinRetry);
-          handleGuestReceivedData(msg);
-        });
-
-        hostConn.on('close', () => {
-          clearInterval(sendJoinRetry);
-          alert('Die Verbindung zum Host wurde getrennt.');
-          returnToMenu();
-        });
-
-        hostConn.on('error', (err) => {
-          clearInterval(sendJoinRetry);
-          clearTimeout(connectTimeout);
-          setOnlineStatus('Direktverbindung zum Raum fehlgeschlagen (' + (err.type || 'WebRTC') + ').', true);
-        });
+      roomChannel = client.channel(`lv-room-${code}`, {
+        config: {
+          broadcast: { self: false, ack: false },
+          presence: { key: myPeerId }
+        }
       });
 
-      peer.on('error', (err) => {
-        clearTimeout(connectTimeout);
-        const msg = err.type === 'peer-unavailable'
-          ? `Raum "${code}" wurde nicht gefunden. Bitte Code beim Host prüfen.`
-          : `Server-Fehler (${err.type || err.message}).`;
-        setOnlineStatus(msg, true);
-      });
+      roomChannel
+        .on('broadcast', { event: 'lobby' }, ({ payload }) => {
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          showGuestLobbyIfNeeded(code);
+          handleGuestReceivedData({ type: 'lobby', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'state' }, ({ payload }) => {
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          handleGuestReceivedData({ type: 'state', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'rejected' }, ({ payload }) => {
+          if (payload && payload.targetId && payload.targetId !== myPeerId) return;
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          handleGuestReceivedData({ type: 'rejected', ...(payload || {}) });
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const state = roomChannel.presenceState();
+          const hasHost = Object.values(state).some(
+            metas => Array.isArray(metas) && metas.some(m => m && m.role === 'host')
+          );
+          if (hasHost && !hostConfirmed) {
+            hostConfirmed = true;
+            clearTimeout(connectTimeout);
+            showGuestLobbyIfNeeded(code);
+            sendGuestEvent('join', { name: guestName });
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await roomChannel.track({
+              role: 'guest',
+              name: guestName,
+              joinedAt: Date.now()
+            });
+
+            sendGuestEvent('join', { name: guestName });
+            guestJoinRetryInterval = setInterval(() => {
+              if (hostConfirmed) {
+                clearInterval(guestJoinRetryInterval);
+                guestJoinRetryInterval = null;
+                return;
+              }
+              sendGuestEvent('join', { name: guestName });
+            }, 1000);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            clearTimeout(connectTimeout);
+            setOnlineStatus(`Verbindungsfehler (${status}) beim Beitritt zu Raum ${code}.`, true);
+          }
+        });
     }
 
-    function handleHostReceivedData(conn, data) {
+    function showGuestLobbyIfNeeded(code) {
+      document.getElementById('onlineStatusBox').classList.add('hidden');
+      if (gameState.status === 'menu') {
+        document.getElementById('onlineLobbyPanel').classList.remove('hidden');
+        document.getElementById('lobbyRoomCode').textContent = code;
+        document.getElementById('btnStartOnlineGame').classList.add('hidden');
+        document.getElementById('guestWaitHint').classList.remove('hidden');
+      }
+    }
+
+    function handleHostReceivedData(data) {
       if (!data || !data.type) return;
 
       if (data.type === 'join') {
         if (gameState.status !== 'menu' || gameState.players.length >= 6) {
-          conn.send({ type: 'rejected', reason: 'Raum voll oder Spiel läuft bereits.' });
+          if (roomChannel) {
+            roomChannel.send({
+              type: 'broadcast',
+              event: 'rejected',
+              payload: { targetId: data.id, reason: 'Raum voll oder Spiel läuft bereits.' }
+            }).catch(() => {});
+          }
           return;
         }
-        guestConns[data.id] = conn;
         if (!gameState.players.some(p => p.id === data.id)) {
           gameState.players.push({
             id: data.id,
@@ -1162,8 +1247,10 @@
         alert(msg.reason || 'Beitritt nicht möglich.');
         returnToMenu();
       } else if (msg.type === 'lobby') {
-        gameState.players = msg.players;
-        updateLobbyUI();
+        if (Array.isArray(msg.players)) {
+          gameState.players = msg.players;
+          updateLobbyUI();
+        }
       } else if (msg.type === 'state') {
         const prevStatus = gameState.status;
         const nextState = msg.state || {};
@@ -1175,7 +1262,10 @@
         if (msg.sound) playSound(msg.sound);
 
         if (gameState.status === 'playing') {
-          if (prevStatus !== 'playing') showScreen('screenGame');
+          if (prevStatus !== 'playing') {
+            document.getElementById('onlineLobbyPanel').classList.add('hidden');
+            showScreen('screenGame');
+          }
           renderGame(Boolean(msg.flip));
           if (msg.shake) triggerShake();
           syncGuestPauseOverlay();
@@ -1188,49 +1278,42 @@
     }
 
     function broadcastLobby() {
-      if (gameState.mode !== 'online-host') return;
-      const payload = {
-        type: 'lobby',
-        players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score }))
-      };
-      sendToAllGuests(payload);
-    }
-
-    function sendToAllGuests(payload) {
-      const sent = new Set();
-      Object.values(guestConns).forEach(c => {
-        if (!c || sent.has(c)) return;
-        sent.add(c);
-        try {
-          if (c.open) c.send(payload);
-        } catch (e) {}
-      });
+      if (gameState.mode !== 'online-host' || !roomChannel) return;
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'lobby',
+        payload: {
+          players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score }))
+        }
+      }).catch(() => {});
     }
 
     function broadcastState(sound = null, flip = false, shake = false) {
-      if (gameState.mode !== 'online-host') return;
+      if (gameState.mode !== 'online-host' || !roomChannel) return;
       const currentStep = (gameState.status === 'playing') ? getCurrentStep() : null;
-      const payload = {
-        type: 'state',
-        sound,
-        flip,
-        shake,
-        state: {
-          status: gameState.status,
-          players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
-          activeIndex: gameState.activeIndex,
-          chainOrder: gameState.chainOrder,
-          chainOrderPos: gameState.chainOrderPos,
-          stepIndex: gameState.stepIndex,
-          syncedStep: currentStep,
-          currentInput: { ...(gameState.currentInput || {}) },
-          isSolvedReveal: Boolean(gameState.isSolvedReveal),
-          isPaused: Boolean(gameState.isPaused),
-          pauseSecondsLeft: gameState.pauseSecondsLeft,
-          loserName: gameState.loserName
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'state',
+        payload: {
+          sound,
+          flip,
+          shake,
+          state: {
+            status: gameState.status,
+            players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
+            activeIndex: gameState.activeIndex,
+            chainOrder: gameState.chainOrder,
+            chainOrderPos: gameState.chainOrderPos,
+            stepIndex: gameState.stepIndex,
+            syncedStep: currentStep,
+            currentInput: { ...(gameState.currentInput || {}) },
+            isSolvedReveal: Boolean(gameState.isSolvedReveal),
+            isPaused: Boolean(gameState.isPaused),
+            pauseSecondsLeft: gameState.pauseSecondsLeft,
+            loserName: gameState.loserName
+          }
         }
-      };
-      sendToAllGuests(payload);
+      }).catch(() => {});
     }
 
     function updateLobbyUI() {
@@ -1358,7 +1441,7 @@
     function handleReadyNowClick() {
       if (!gameState.isPaused) return;
       if (gameState.mode === 'online-guest') {
-        if (hostConn && hostConn.open) hostConn.send({ type: 'readyNow', id: myPeerId });
+        sendGuestEvent('readyNow', {});
         return;
       }
       endTurnPause();
@@ -1377,7 +1460,6 @@
     function advanceToNextWord(switchPlayer = true) {
       gameState.currentInput = {};
       const prevStep = getCurrentStep();
-      // Ketteneffekt fortsetzen, solange es frische Übergänge gibt, sonst frischen Startpunkt wählen
       const nextStep = pickNextNonRepeatingStep(prevStep ? prevStep.nextWord : null);
       gameState.currentStep = nextStep;
       gameState.syncedStep = nextStep;
@@ -1397,7 +1479,7 @@
       ensureAudio();
 
       if (gameState.mode === 'online-guest') {
-        if (hostConn && hostConn.open) hostConn.send({ type: 'key', id: myPeerId, key });
+        sendGuestEvent('key', { key });
         return;
       }
       processKeyPress(key);
@@ -1474,7 +1556,7 @@
       ensureAudio();
 
       if (gameState.mode === 'online-guest') {
-        if (hostConn && hostConn.open) hostConn.send({ type: 'skip', id: myPeerId });
+        sendGuestEvent('skip', {});
         return;
       }
       performSkip();
@@ -1679,6 +1761,7 @@
       renderLocalNameInputs();
       updatePoolStatusBadge();
       loadWordPoolFromJson();
+      refreshSupabaseConfigUI();
 
       document.getElementById('btnMute').addEventListener('click', () => {
         isMuted = !isMuted;
@@ -1702,8 +1785,21 @@
         showScreen('screenLocalSetup');
       });
 
+      document.getElementById('btnSaveSbConfig').addEventListener('click', () => {
+        const u = document.getElementById('sbUrlInput').value.trim();
+        const k = document.getElementById('sbKeyInput').value.trim();
+        if (!u || !k) {
+          alert('Bitte sowohl Project URL als auch Key eingeben.');
+          return;
+        }
+        localStorage.setItem('lv_sb_url', u);
+        localStorage.setItem('lv_sb_key', k);
+        refreshSupabaseConfigUI();
+      });
+
       document.getElementById('btnModeOnline').addEventListener('click', () => {
         ensureAudio();
+        refreshSupabaseConfigUI();
         document.getElementById('onlineChoicePanel').classList.remove('hidden');
         document.getElementById('onlineStatusBox').classList.add('hidden');
         document.getElementById('onlineLobbyPanel').classList.add('hidden');
@@ -1718,7 +1814,7 @@
       document.getElementById('btnCreateRoom').addEventListener('click', createOnlineRoom);
       document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
       document.getElementById('btnOnlineRetry').addEventListener('click', () => {
-        cleanupPeer();
+        cleanupOnlineSession();
         document.getElementById('onlineStatusBox').classList.add('hidden');
         document.getElementById('onlineChoicePanel').classList.remove('hidden');
       });
