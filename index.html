@@ -174,6 +174,12 @@
         </button>
       </div>
 
+      <div class="text-center">
+        <span id="wordPoolBadge" class="inline-block px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-400">
+          Lade Wort-Pool...
+        </span>
+      </div>
+
       <div class="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-1.5">
         <p class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Kurzregeln:</p>
         <ul class="list-disc list-inside space-y-1 text-slate-300">
@@ -428,210 +434,129 @@
     });
 
     // =========================================================================
-    // 2. UMFANGREICHE DEUTSCHE WORTKETTEN (16 Ketten, >130 geprüfte Schritte)
+    // 2. EXTERNER WORT-POOL (words.json) & DYNAMISCHER KETTEN-ASSEMBLER
     // =========================================================================
-    const RAW_WORD_CHAINS = [
-      // Kette 1
-      [
-        { word: "PASTA", nextWord: "PISTE", changedIndices: [1, 4], hint: "Skifahren" },
-        { word: "PISTE", nextWord: "HIRTE", changedIndices: [0, 2], hint: "Schäfer" },
-        { word: "HIRTE", nextWord: "HARFE", changedIndices: [1, 3], hint: "Musikinstrument" },
-        { word: "HARFE", nextWord: "KARTE", changedIndices: [0, 3], hint: "Landplan oder Ticket" },
-        { word: "KARTE", nextWord: "KANTE", changedIndices: [2], hint: "Scharfer Rand" },
-        { word: "KANTE", nextWord: "TANTE", changedIndices: [0], hint: "Verwandte" },
-        { word: "TANTE", nextWord: "TANNE", changedIndices: [3], hint: "Weihnachtsbaum" },
-        { word: "TANNE", nextWord: "KANNE", changedIndices: [0], hint: "Kaffeebehälter" },
-        { word: "KANNE", nextWord: "SONNE", changedIndices: [0, 1], hint: "Stern am Taghimmel" }
-      ],
-      // Kette 2
-      [
-        { word: "STERN", nextWord: "STIRN", changedIndices: [2], hint: "Teil des Gesichts" },
-        { word: "STIRN", nextWord: "STIER", changedIndices: [3, 4], hint: "Sternzeichen & Rind" },
-        { word: "STIER", nextWord: "STIEL", changedIndices: [4], hint: "Griff eines Besens" },
-        { word: "STIEL", nextWord: "SPIEL", changedIndices: [1], hint: "Brett- oder Kartenspaß" },
-        { word: "SPIEL", nextWord: "SPION", changedIndices: [3, 4], hint: "Geheimagent" },
-        { word: "SPION", nextWord: "BETON", changedIndices: [0, 1, 2], hint: "Baustoff" },
-        { word: "BETON", nextWord: "MELON", changedIndices: [0, 2], hint: "Fruchtstamm" },
-        { word: "MELON", nextWord: "SALON", changedIndices: [0, 1], hint: "Friseurladen oder Saal" },
-        { word: "SALON", nextWord: "BALON", changedIndices: [0], hint: "Korbball-Variante" }
-      ],
-      // Kette 3
-      [
-        { word: "BLUME", nextWord: "PLUME", changedIndices: [0], hint: "Feder (franz.)" },
-        { word: "TRAUM", nextWord: "RAUCH", changedIndices: [0, 4], hint: "Steigt vom Feuer auf" },
-        { word: "RAUCH", nextWord: "BAUCH", changedIndices: [0], hint: "Körpermitte" },
-        { word: "BAUCH", nextWord: "LAUCH", changedIndices: [0], hint: "Porree-Gemüse" },
-        { word: "LAUCH", nextWord: "TAUCH", changedIndices: [0], hint: "Ab ins Wasser!" },
-        { word: "TAUCH", nextWord: "TUSCH", changedIndices: [1, 2, 3], hint: "Orchester-Fanfare" },
-        { word: "TUSCH", nextWord: "BUSCH", changedIndices: [0], hint: "Strauch im Garten" },
-        { word: "BUSCH", nextWord: "FISCH", changedIndices: [0, 1], hint: "Lebt im Wasser" },
-        { word: "FISCH", nextWord: "TISCH", changedIndices: [0], hint: "Möbelstück zum Essen" }
-      ],
-      // Kette 4
-      [
-        { word: "WOLKE", nextWord: "WELLE", changedIndices: [1, 3], hint: "Wasserberg im Meer" },
-        { word: "WELLE", nextWord: "ZELLE", changedIndices: [0], hint: "Kleinster Baustein / Raum" },
-        { word: "ZELLE", nextWord: "HELLE", changedIndices: [0], hint: "Wach & klug (ugs.)" },
-        { word: "HELLE", nextWord: "KELLE", changedIndices: [0], hint: "Suppenlöffel" },
-        { word: "KELLE", nextWord: "KEULE", changedIndices: [2], hint: "Hähnchenschenkel" },
-        { word: "KEULE", nextWord: "BEULE", changedIndices: [0], hint: "Delle im Blech" },
-        { word: "BEULE", nextWord: "MEILE", changedIndices: [0, 1], hint: "Englische Längeneinheit" },
-        { word: "MEILE", nextWord: "ZEILE", changedIndices: [0], hint: "Linie im Text" },
-        { word: "ZEILE", nextWord: "FEILE", changedIndices: [0], hint: "Nagelwerkzeug" }
-      ],
-      // Kette 5
-      [
-        { word: "LAGER", nextWord: "JÄGER", changedIndices: [0, 1], hint: "Waldmann" },
-        { word: "JÄGER", nextWord: "NÄGEL", changedIndices: [0, 4], hint: "Werden eingeschlagen" },
-        { word: "NÄGEL", nextWord: "HÜGEL", changedIndices: [0, 1], hint: "Kleiner Berg" },
-        { word: "ZÜGEL", nextWord: "BÜGEL", changedIndices: [0], hint: "Kleiderhalter" },
-        { word: "BÜGEL", nextWord: "SEGEL", changedIndices: [0, 1], hint: "Windfänger am Boot" },
-        { word: "SEGEL", nextWord: "REGEL", changedIndices: [0], hint: "Vorschrift im Spiel" },
-        { word: "REGEL", nextWord: "KEGEL", changedIndices: [0], hint: "Wird beim Bowling umgeworfen" },
-        { word: "KEGEL", nextWord: "PEGEL", changedIndices: [0], hint: "Wasserstand" }
-      ],
-      // Kette 6
-      [
-        { word: "WERTE", nextWord: "WORTE", changedIndices: [1], hint: "Gesprochenes" },
-        { word: "WORTE", nextWord: "SORTE", changedIndices: [0], hint: "Art oder Variante" },
-        { word: "SORTE", nextWord: "TORTE", changedIndices: [0], hint: "Festlicher Kuchen" },
-        { word: "TORTE", nextWord: "PORTE", changedIndices: [0], hint: "Tür (franz.)" },
-        { word: "FORTE", nextWord: "FORST", changedIndices: [3, 4], hint: "Gepflegter Wald" },
-        { word: "FORST", nextWord: "DURST", changedIndices: [0, 1], hint: "Verlangen nach Wasser" },
-        { word: "DURST", nextWord: "WURST", changedIndices: [0], hint: "Belag fürs Brot" },
-        { word: "WURST", nextWord: "GUNST", changedIndices: [0, 2], hint: "Wohlwollen" },
-        { word: "GUNST", nextWord: "KUNST", changedIndices: [0], hint: "Malerei & Skulptur" }
-      ],
-      // Kette 7
-      [
-        { word: "STEIN", nextWord: "STERN", changedIndices: [3], hint: "Leuchtet nachts" },
-        { word: "LEINE", nextWord: "BEINE", changedIndices: [0], hint: "Zum Laufen" },
-        { word: "SEITE", nextWord: "WEITE", changedIndices: [0], hint: "Große Entfernung" },
-        { word: "WEITE", nextWord: "BEUTE", changedIndices: [0, 1], hint: "Raubgut" },
-        { word: "BEUTE", nextWord: "LEUTE", changedIndices: [0], hint: "Menschen" },
-        { word: "LEUTE", nextWord: "HEUTE", changedIndices: [0], hint: "Dieser Tag" }
-      ],
-      // Kette 8
-      [
-        { word: "GLANZ", nextWord: "KRANZ", changedIndices: [0, 1], hint: "Blumenring" },
-        { word: "GANZE", nextWord: "LANZE", changedIndices: [0], hint: "Ritterwaffe" },
-        { word: "LANZE", nextWord: "TANZE", changedIndices: [0], hint: "Ich bewege mich zur Musik" },
-        { word: "TANZE", nextWord: "WANZE", changedIndices: [0], hint: "Kleines Insekt / Abhörgerät" },
-        { word: "WANZE", nextWord: "WALZE", changedIndices: [2], hint: "Straßenbaumaschine" },
-        { word: "WALZE", nextWord: "SALZE", changedIndices: [0], hint: "Würzmittel (Plural)" },
-        { word: "SALZE", nextWord: "MALZE", changedIndices: [0], hint: "Bierbrau-Zutat" },
-        { word: "MALZE", nextWord: "FALZE", changedIndices: [0], hint: "Papierknicke" }
-      ],
-      // Kette 9
-      [
-        { word: "LAMPE", nextWord: "RAMPE", changedIndices: [0], hint: "Schräge Auffahrt" },
-        { word: "RAMPE", nextWord: "RAUPE", changedIndices: [2], hint: "Wird zum Schmetterling" },
-        { word: "RAUPE", nextWord: "PAUKE", changedIndices: [0, 3], hint: "Große Trommel" },
-        { word: "PAUKE", nextWord: "LAUNE", changedIndices: [0, 3], hint: "Stimmung" },
-        { word: "LAUNE", nextWord: "SAUNA", changedIndices: [0, 4], hint: "Schwitzbad" },
-        { word: "SAUNA", nextWord: "FAUNA", changedIndices: [0], hint: "Tierwelt" },
-        { word: "FAUNA", nextWord: "LAURA", changedIndices: [0, 3], hint: "Weiblicher Vorname" }
-      ],
-      // Kette 10
-      [
-        { word: "APFEL", nextWord: "AMPEL", changedIndices: [1, 2], hint: "Rot, Gelb, Grün" },
-        { word: "ENGEL", nextWord: "ANGEL", changedIndices: [0], hint: "Werkzeug zum Fischen" },
-        { word: "NAGEL", nextWord: "HAGEL", changedIndices: [0], hint: "Eiskörner vom Himmel" },
-        { word: "HAGEL", nextWord: "VOGEL", changedIndices: [0, 1], hint: "Tier mit Federn" },
-        { word: "VOGEL", nextWord: "KUGEL", changedIndices: [0, 1], hint: "Runde Form" }
-      ],
-      // Kette 11
-      [
-        { word: "KRISE", nextWord: "RIESE", changedIndices: [0, 1], hint: "Sehr großer Mensch" },
-        { word: "RIESE", nextWord: "WIESE", changedIndices: [0], hint: "Grüne Grasfläche" },
-        { word: "WIESE", nextWord: "WEISE", changedIndices: [1, 2], hint: "Sehr klug & erfahren" },
-        { word: "WEISE", nextWord: "REISE", changedIndices: [0], hint: "Urlaubsfahrt" },
-        { word: "REISE", nextWord: "LEISE", changedIndices: [0], hint: "Nicht laut" },
-        { word: "LEISE", nextWord: "MEISE", changedIndices: [0], hint: "Kleiner Singvogel" }
-      ],
-      // Kette 12
-      [
-        { word: "NACHT", nextWord: "MACHT", changedIndices: [0], hint: "Stärke & Einfluss" },
-        { word: "MACHT", nextWord: "YACHT", changedIndices: [0], hint: "Luxusboot" },
-        { word: "YACHT", nextWord: "WACHT", changedIndices: [0], hint: "Hält Ausschau" },
-        { word: "WACHT", nextWord: "PACHT", changedIndices: [0], hint: "Miete für Land" }
-      ],
-      // Kette 13
-      [
-        { word: "STROM", nextWord: "STURM", changedIndices: [2, 3], hint: "Heftiger Wind" },
-        { word: "BLATT", nextWord: "GLATT", changedIndices: [0], hint: "Ohne Unebenheiten" },
-        { word: "GLATT", nextWord: "PLATT", changedIndices: [0], hint: "Flach / ohne Luft" },
-        { word: "PLATT", nextWord: "PLATZ", changedIndices: [4], hint: "Öffentlicher Ort" },
-        { word: "TATZE", nextWord: "MATTE", changedIndices: [0, 3], hint: "Turnunterlage" },
-        { word: "MATTE", nextWord: "RATTE", changedIndices: [0], hint: "Nagetier" },
-        { word: "RATTE", nextWord: "LATTE", changedIndices: [0], hint: "Holzleiste / Torpfosten" },
-        { word: "LATTE", nextWord: "WATTE", changedIndices: [0], hint: "Weiche Baumwolle" }
-      ],
-      // Kette 14
-      [
-        { word: "LICHT", nextWord: "SICHT", changedIndices: [0], hint: "Ausblick" },
-        { word: "SICHT", nextWord: "DICHT", changedIndices: [0], hint: "Undurchlässig" },
-        { word: "DICHT", nextWord: "WICHT", changedIndices: [0], hint: "Kleiner Kobold" },
-        { word: "WICHT", nextWord: "GICHT", changedIndices: [0], hint: "Gelenkerkrankung" },
-        { word: "GICHT", nextWord: "NICHT", changedIndices: [0], hint: "Verneinung" },
-        { word: "NICHT", nextWord: "ZUCHT", changedIndices: [0, 1], hint: "Tieraufzucht" },
-        { word: "ZUCHT", nextWord: "BUCHT", changedIndices: [0], hint: "Meeresarm" },
-        { word: "BUCHT", nextWord: "SUCHT", changedIndices: [0], hint: "Starke Abhängigkeit" },
-        { word: "SUCHT", nextWord: "WUCHT", changedIndices: [0], hint: "Starke Kraft" }
-      ],
-      // Kette 15
-      [
-        { word: "FRIED", nextWord: "BRIEF", changedIndices: [0, 4], hint: "Post im Umschlag" },
-        { word: "BRIEF", nextWord: "GRIFF", changedIndices: [0, 3], hint: "Türschnalle" },
-        { word: "KASSE", nextWord: "TASSE", changedIndices: [0], hint: "Kaffeegeschirr" },
-        { word: "TASSE", nextWord: "MASSE", changedIndices: [0], hint: "Große Menge / Physikgröße" },
-        { word: "MASSE", nextWord: "GASSE", changedIndices: [0], hint: "Schmale Straße" },
-        { word: "GASSE", nextWord: "RASSE", changedIndices: [0], hint: "Hunde- oder Pferdeart" }
-      ],
-      // Kette 16
-      [
-        { word: "TRAUM", nextWord: "SCHAUM", changedIndices: [0, 1], hint: "Auf der Badewanne (ohne C)" },
-        { word: "MONAT", nextWord: "SONAT", changedIndices: [0], hint: "Musikstück-Stamm" },
-        { word: "KRAUT", nextWord: "BRAUT", changedIndices: [0], hint: "Frau in Weiß" },
-        { word: "BRAUT", nextWord: "TRAUT", changedIndices: [0], hint: "Wagt sich / heimelig" },
-        { word: "TRAUT", nextWord: "LAUT", changedIndices: [0, 1], hint: "Hohe Lautstärke" },
-        { word: "STAAT", nextWord: "SAAT", changedIndices: [1], hint: "Samenkörner" },
-        { word: "DRAHT", nextWord: "NAHT", changedIndices: [0, 1], hint: "Stoffverbindung" },
-        { word: "FAHRT", nextWord: "BART", changedIndices: [0, 2], hint: "Gesichtshaar" }
-      ]
-    ];
+    const FALLBACK_WORD_POOL = [{"word": "PASTA", "hint": "Italienische Nudeln"}, {"word": "PISTE", "hint": "Abfahrt beim Skifahren"}, {"word": "HIRTE", "hint": "Hütet Schafe"}, {"word": "HARFE", "hint": "Großes Zupfinstrument"}, {"word": "KARTE", "hint": "Landplan oder Eintrittsticket"}, {"word": "KANTE", "hint": "Scharfer Rand"}, {"word": "TANTE", "hint": "Schwester von Mutter oder Vater"}, {"word": "TANNE", "hint": "Klassischer Weihnachtsbaum"}, {"word": "KANNE", "hint": "Gefäß für Kaffee oder Tee"}, {"word": "SONNE", "hint": "Stern am Taghimmel"}, {"word": "TONNE", "hint": "1.000 Kilogramm oder Müllbehälter"}, {"word": "WONNE", "hint": "Große Freude & Glückseligkeit"}, {"word": "NONNE", "hint": "Ordensschwester im Kloster"}, {"word": "SORTE", "hint": "Bestimmte Art oder Variante"}, {"word": "TORTE", "hint": "Festlicher Sahnekuchen"}, {"word": "WORTE", "hint": "Gesprochene Begriffe"}, {"word": "WERTE", "hint": "Ideale oder Messzahlen"}, {"word": "FORST", "hint": "Bewirtschafteter Wald"}, {"word": "DURST", "hint": "Verlangen nach Wasser"}, {"word": "WURST", "hint": "Herzhafter Brotbelag"}, {"word": "GUNST", "hint": "Wohlwollen & Zuneigung"}, {"word": "KUNST", "hint": "Malerei, Musik & Skulptur"}, {"word": "DUNST", "hint": "Feiner Nebel oder Küchendampf"}, {"word": "STEIN", "hint": "Hartes Mineral / Felsenstück"}, {"word": "STERN", "hint": "Leuchtet nachts am Himmel"}, {"word": "STIRN", "hint": "Obere Partie des Gesichts"}, {"word": "STIER", "hint": "Sternzeichen & männliches Rind"}, {"word": "STIEL", "hint": "Langer Griff eines Besens"}, {"word": "SPIEL", "hint": "Brett-, Karten- oder Videospaß"}, {"word": "SPION", "hint": "Geheimagent"}, {"word": "BETON", "hint": "Grauer Baustoff aus Zement"}, {"word": "SALON", "hint": "Friseurladen oder Empfangssaal"}, {"word": "BALON", "hint": "Historische Korbball-Variante"}, {"word": "TRAUM", "hint": "Erlebnis im Schlaf"}, {"word": "RAUCH", "hint": "Steigt vom Lagerfeuer auf"}, {"word": "BAUCH", "hint": "Körpermitte"}, {"word": "LAUCH", "hint": "Porree-Gemüse"}, {"word": "TAUCH", "hint": "Ab ins Wasser!"}, {"word": "TUSCH", "hint": "Kurze Orchester-Fanfare"}, {"word": "BUSCH", "hint": "Dichter Strauch im Garten"}, {"word": "FISCH", "hint": "Tier mit Kiemen und Flossen"}, {"word": "TISCH", "hint": "Möbelstück zum Essen oder Arbeiten"}, {"word": "WISCH", "hint": "Schneller Wisch oder Zettel (ugs.)"}, {"word": "WOLKE", "hint": "Schwebt weiß am Himmel"}, {"word": "WELLE", "hint": "Wasserberg im Meer"}];
 
-    // Automatische Selbstprüfung: Nur exakte 5-Buchstaben-Schritte mit 1 oder 2 Änderungen zulassen!
-    function buildValidatedChains(rawChains) {
-      const validChains = [];
-      for (const chain of rawChains) {
-        const cleanSteps = [];
-        for (const step of chain) {
-          const w1 = [...step.word.toUpperCase()];
-          const w2 = [...step.nextWord.toUpperCase()];
-          if (w1.length !== 5 || w2.length !== 5) continue;
+    let WORD_POOL = [...FALLBACK_WORD_POOL];
+    let WORD_CHAINS = [];
+    let wordPoolSource = 'Eingebauter Basis-Pool';
 
-          const diffs = [];
-          for (let i = 0; i < 5; i++) {
-            if (w1[i] !== w2[i]) diffs.push(i);
-          }
-          if (diffs.length >= 1 && diffs.length <= 2) {
-            cleanSteps.push({
-              word: step.word.toUpperCase(),
-              nextWord: step.nextWord.toUpperCase(),
+    function getChangedIndices(w1, w2) {
+      const a = [...w1];
+      const b = [...w2];
+      if (a.length !== 5 || b.length !== 5) return null;
+      const diffs = [];
+      for (let i = 0; i < 5; i++) {
+        if (a[i] !== b[i]) diffs.push(i);
+      }
+      return (diffs.length >= 1 && diffs.length <= 2) ? diffs : null;
+    }
+
+    // Baut aus einem flachen Wort-Pool (word + hint) dynamisch verschachtelte Ketten auf
+    function assembleDynamicChains(pool) {
+      // 1. Pool validieren & bereinigen
+      const uniqueMap = new Map();
+      for (const item of pool) {
+        if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
+        const w = item.word.trim().toUpperCase();
+        const h = item.hint.trim();
+        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
+          uniqueMap.set(w, { word: w, hint: h });
+        }
+      }
+      const nodes = Array.from(uniqueMap.values());
+      if (nodes.length < 2) return [];
+
+      // 2. Nachbarschaftsgraph aufbauen (alle Paare mit 1 oder 2 Buchstaben Unterschied)
+      const adj = new Map();
+      nodes.forEach(n => adj.set(n.word, []));
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = 0; j < nodes.length; j++) {
+          if (i === j) continue;
+          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+          if (diffs) {
+            adj.get(nodes[i].word).push({
+              nextWord: nodes[j].word,
               changedIndices: diffs,
-              hint: step.hint
+              hint: nodes[j].hint
             });
           }
         }
-        if (cleanSteps.length >= 3) {
-          validChains.push(cleanSteps);
+      }
+
+      // 3. Zufällige, möglichst lange Ketten ohne unmittelbare Wiederholungen generieren
+      const shuffledStarts = shuffleArray(nodes.filter(n => adj.get(n.word).length > 0));
+      const assembledChains = [];
+      const usedTransitions = new Set();
+
+      for (const startNode of shuffledStarts) {
+        let currentWord = startNode.word;
+        const visitedInChain = new Set([currentWord]);
+        const steps = [];
+
+        while (steps.length < 14) {
+          const candidates = adj.get(currentWord) || [];
+          // Bevorzuge unbesuchte Zielwörter und ungenutzte Übergänge; mische 1er- und 2er-Änderungen
+          const fresh = candidates.filter(c => !visitedInChain.has(c.nextWord));
+          if (fresh.length === 0) break;
+
+          const unseenEdge = fresh.filter(c => !usedTransitions.has(`${currentWord}->${c.nextWord}`));
+          const choicePool = unseenEdge.length > 0 ? unseenEdge : fresh;
+          const chosen = choicePool[Math.floor(Math.random() * choicePool.length)];
+
+          steps.push({
+            word: currentWord,
+            nextWord: chosen.nextWord,
+            changedIndices: chosen.changedIndices,
+            hint: chosen.hint
+          });
+
+          usedTransitions.add(`${currentWord}->${chosen.nextWord}`);
+          visitedInChain.add(chosen.nextWord);
+          currentWord = chosen.nextWord;
+        }
+
+        if (steps.length >= 2) {
+          assembledChains.push(steps);
         }
       }
-      return validChains;
+
+      return assembledChains;
     }
 
-    const WORD_CHAINS = buildValidatedChains(RAW_WORD_CHAINS);
+    async function loadWordPoolFromJson() {
+      try {
+        const response = await fetch('./words.json?v=' + Date.now(), { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data.words) ? data.words : []);
+        const chains = assembleDynamicChains(list);
+        if (chains.length > 0) {
+          WORD_POOL = list;
+          WORD_CHAINS = chains;
+          wordPoolSource = `words.json (${list.length} Wörter)`;
+          updatePoolStatusBadge();
+          return;
+        }
+      } catch (err) {
+        console.info('words.json nicht extern geladen (nutze Basis-Pool):', err.message);
+      }
+      WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
+      wordPoolSource = `Basis-Pool (${FALLBACK_WORD_POOL.length} Wörter)`;
+      updatePoolStatusBadge();
+    }
+
+    function updatePoolStatusBadge() {
+      const badge = document.getElementById('wordPoolBadge');
+      if (badge) {
+        badge.textContent = `Wort-Pool: ${wordPoolSource} · ${WORD_CHAINS.length} dynamische Ketten`;
+      }
+    }
+
+    // Initiale Ketten sofort aus Basis-Pool bauen, danach asynchron words.json nachladen
+    WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
 
     // =========================================================================
     // 3. WEB AUDIO API SOUND-ENGINE
@@ -742,6 +667,10 @@
     }
 
     function initRandomizedChainPosition() {
+      const freshChains = assembleDynamicChains(WORD_POOL);
+      if (freshChains.length > 0) {
+        WORD_CHAINS = freshChains;
+      }
       const indices = WORD_CHAINS.map((_, idx) => idx);
       gameState.chainOrder = shuffleArray(indices);
       gameState.chainOrderPos = 0;
@@ -1614,6 +1543,8 @@
     document.addEventListener('DOMContentLoaded', () => {
       buildKeyboard();
       renderLocalNameInputs();
+      updatePoolStatusBadge();
+      loadWordPoolFromJson();
 
       document.getElementById('btnMute').addEventListener('click', () => {
         isMuted = !isMuted;
