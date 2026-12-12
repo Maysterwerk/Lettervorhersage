@@ -50,6 +50,23 @@
       box-shadow: 0 0 20px rgba(6, 182, 212, 0.6);
     }
 
+    .tile-solved {
+      background: linear-gradient(145deg, #10b981, #059669) !important;
+      border: 2px solid #a7f3d0 !important;
+      color: #022c22 !important;
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.8), inset 0 2px 6px rgba(255, 255, 255, 0.5) !important;
+      transform: scale(1.06);
+    }
+
+    @keyframes pulseSuccess {
+      0% { transform: scale(0.96); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1.04); }
+    }
+    .animate-success {
+      animation: pulseSuccess 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
     @keyframes flipIn {
       0% { transform: perspective(400px) rotateX(85deg) scale(0.92); opacity: 0.3; }
       100% { transform: perspective(400px) rotateX(0deg) scale(1); opacity: 1; }
@@ -691,6 +708,7 @@
       chainOrderPos: 0,
       stepIndex: 0,
       currentInput: {},
+      isSolvedReveal: false,
       isPaused: false,
       pauseSecondsLeft: 5,
       loserName: '',
@@ -779,6 +797,7 @@
       cleanupPeer();
       gameState.status = 'menu';
       gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
       document.getElementById('turnPauseOverlay').classList.add('hidden');
       showScreen('screenMenu');
     }
@@ -821,6 +840,7 @@
       gameState.currentInput = {};
       gameState.startPoints = startPts;
       gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
 
       initRandomizedChainPosition();
       showScreen('screenGame');
@@ -996,12 +1016,12 @@
         broadcastLobby();
       } else if (data.type === 'key') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused && !gameState.isSolvedReveal) {
           processKeyPress(data.key);
         }
       } else if (data.type === 'skip') {
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused) {
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused && !gameState.isSolvedReveal) {
           performSkip();
         }
       } else if (data.type === 'readyNow') {
@@ -1060,6 +1080,7 @@
           chainOrderPos: gameState.chainOrderPos,
           stepIndex: gameState.stepIndex,
           currentInput: gameState.currentInput,
+          isSolvedReveal: gameState.isSolvedReveal,
           isPaused: gameState.isPaused,
           pauseSecondsLeft: gameState.pauseSecondsLeft,
           loserName: gameState.loserName
@@ -1090,6 +1111,7 @@
       gameState.activeIndex = 0;
       gameState.currentInput = {};
       gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
 
       initRandomizedChainPosition();
       showScreen('screenGame');
@@ -1102,7 +1124,7 @@
     // 8. SPIELABLAUF, TIMER, PAUSE & EINGABE-LOGIK
     // =========================================================================
     function isMyTurn() {
-      if (gameState.status !== 'playing' || gameState.isPaused) return false;
+      if (gameState.status !== 'playing' || gameState.isPaused || gameState.isSolvedReveal) return false;
       if (gameState.mode === 'local') return true;
       const active = gameState.players[gameState.activeIndex];
       return active && active.id === myPeerId;
@@ -1111,7 +1133,7 @@
     function startClockTimer() {
       stopAllTimers();
       clockInterval = setInterval(() => {
-        if (gameState.status !== 'playing' || gameState.isPaused) return;
+        if (gameState.status !== 'playing' || gameState.isPaused || gameState.isSolvedReveal) return;
         if (gameState.mode === 'online-guest') return;
 
         const activePlayer = gameState.players[gameState.activeIndex];
@@ -1201,6 +1223,7 @@
     function endTurnPause() {
       if (pauseInterval) { clearInterval(pauseInterval); pauseInterval = null; }
       gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
       document.getElementById('turnPauseOverlay').classList.add('hidden');
       renderGame(false);
       broadcastState(null, false, false);
@@ -1281,7 +1304,14 @@
 
         if (candidateWord === step.nextWord) {
           playSound('pling');
-          advanceToNextWord(true);
+          gameState.isSolvedReveal = true;
+          renderGame(false);
+          broadcastState('pling', false, false);
+          setTimeout(() => {
+            if (gameState.status !== 'playing') return;
+            gameState.isSolvedReveal = false;
+            advanceToNextWord(true);
+          }, 1150);
         } else {
           playSound('wrong');
           triggerShake();
@@ -1366,7 +1396,10 @@
       const canAct = isMyTurn();
 
       const banner = document.getElementById('turnBanner');
-      if (gameState.mode === 'local') {
+      if (gameState.isSolvedReveal) {
+        banner.textContent = `✓ Richtig! ${step.nextWord}`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400';
+      } else if (gameState.mode === 'local') {
         banner.textContent = `${activePlayer ? activePlayer.name : ''} ist dran!`;
         banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40';
       } else if (canAct) {
@@ -1388,7 +1421,10 @@
         let displayChar = wordChars[i];
         let charOpacityClass = '';
 
-        if (isTarget) {
+        if (gameState.isSolvedReveal) {
+          displayChar = isTarget && typedChar ? typedChar : wordChars[i];
+          tileClass = isTarget ? 'tile-solved animate-success' : 'tile-fixed border-emerald-400/70 text-emerald-100';
+        } else if (isTarget) {
           if (typedChar) {
             tileClass = 'tile-target-filled';
             displayChar = typedChar;
