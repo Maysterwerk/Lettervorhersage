@@ -683,17 +683,48 @@
       return copy;
     }
 
+    let cachedGraph = null;
+    let cachedGraphPoolSize = -1;
     let usedWordsSession = new Set();
     let usedTransitionsSession = new Set();
-    let recentTargetWords = [];
+    let recentWordHistory = [];
+    let recentChangedSignatures = [];
+    let stepsInCurrentCluster = 0;
+
+    function loadPersistentHistory() {
+      try {
+        const raw = localStorage.getItem('lv_recent_words');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(-120) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function savePersistentHistory(list) {
+      try {
+        localStorage.setItem('lv_recent_words', JSON.stringify(list.slice(-120)));
+      } catch (e) {}
+    }
 
     function resetAntiRepeatMemory() {
       usedWordsSession = new Set();
       usedTransitionsSession = new Set();
-      recentTargetWords = [];
+      recentWordHistory = loadPersistentHistory();
+      recentChangedSignatures = [];
+      stepsInCurrentCluster = 0;
+    }
+
+    function getWordPatternKey(word) {
+      // Erfasst Wortfamilie / Stamm-Cluster (z. B. gleiche 3er-Sequenz oder gleiche Endung), um Schleifen in einer Endung zu verhindern
+      const chars = [...word];
+      return chars.slice(1, 4).join('') + '|' + chars.slice(2).join('');
     }
 
     function buildAdjacencyGraph(pool) {
+      if (cachedGraph && cachedGraphPoolSize === pool.length) {
+        return cachedGraph;
+      }
       const uniqueMap = new Map();
       for (const item of pool) {
         if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
@@ -720,7 +751,56 @@
           }
         }
       }
-      return { nodes, adj };
+      cachedGraph = { nodes, adj };
+      cachedGraphPoolSize = pool.length;
+      return cachedGraph;
+    }
+
+    function recordStepUsage(fromWord, toWord, changedIndices) {
+      usedWordsSession.add(fromWord);
+      usedWordsSession.add(toWord);
+      usedTransitionsSession.add(`${fromWord}->${toWord}`);
+      usedTransitionsSession.add(`${toWord}->${fromWord}`);
+
+      recentWordHistory.push(fromWord, toWord);
+      if (recentWordHistory.length > 120) {
+        recentWordHistory = recentWordHistory.slice(-120);
+      }
+      savePersistentHistory(recentWordHistory);
+
+      const sig = changedIndices.join(',');
+      recentChangedSignatures.push(sig);
+      if (recentChangedSignatures.length > 4) {
+        recentChangedSignatures.shift();
+      }
+    }
+
+    function pickFreshStartNode(nodes, adj, excludeWord = null) {
+      const valid = nodes.filter(n => n.word !== excludeWord && (adj.get(n.word) || []).length >= 2);
+      const pool = valid.length > 0 ? valid : nodes.filter(n => n.word !== excludeWord && (adj.get(n.word) || []).length > 0);
+      if (pool.length === 0) return nodes[0];
+
+      const recentSet = new Set(recentWordHistory);
+      const recentPatterns = new Set(recentWordHistory.slice(-12).map(getWordPatternKey));
+
+      // 1. Komplett unbenutzt (weder in dieser Partie noch in den letzten 120 Wörtern) + anderes Wortmuster
+      let tier1 = pool.filter(n => !usedWordsSession.has(n.word) && !recentSet.has(n.word) && !recentPatterns.has(getWordPatternKey(n.word)));
+      if (tier1.length > 0) return shuffleArray(tier1)[0];
+
+      // 2. In dieser Partie noch unbenutzt & nicht in den letzten 40 Wörtern
+      const last40 = new Set(recentWordHistory.slice(-40));
+      let tier2 = pool.filter(n => !usedWordsSession.has(n.word) && !last40.has(n.word));
+      if (tier2.length > 0) return shuffleArray(tier2)[0];
+
+      // 3. In dieser Partie noch unbenutzt
+      let tier3 = pool.filter(n => !usedWordsSession.has(n.word));
+      if (tier3.length > 0) return shuffleArray(tier3)[0];
+
+      // Reset der Session-Sperre, wenn wirklich alle 500+ Wörter durchgespielt wurden
+      usedWordsSession.clear();
+      usedTransitionsSession.clear();
+      const notLast15 = pool.filter(n => !recentWordHistory.slice(-15).includes(n.word));
+      return shuffleArray(notLast15.length > 0 ? notLast15 : pool)[0];
     }
 
     function pickNextNonRepeatingStep(currentWordOverride = null) {
@@ -729,56 +809,72 @@
         return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
       }
 
-      const availableStartNodes = nodes.filter(n => !usedWordsSession.has(n.word) && (adj.get(n.word) || []).length > 0);
-      if (availableStartNodes.length === 0) {
-        usedWordsSession.clear();
-        usedTransitionsSession.clear();
-      }
+      // Nach spätestens 4 Schritten in derselben Wortfamilie gezielt in einen völlig anderen Bereich des Wörterbuchs springen!
+      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= 4;
 
-      let baseWord = currentWordOverride;
+      let baseWord = forceClusterJump ? null : currentWordOverride;
       if (!baseWord) {
-        const freshStarts = shuffleArray(nodes.filter(n => !usedWordsSession.has(n.word) && (adj.get(n.word) || []).length > 0));
-        const fallbackStarts = shuffleArray(nodes.filter(n => !recentTargetWords.includes(n.word) && (adj.get(n.word) || []).length > 0));
-        const startPool = freshStarts.length > 0 ? freshStarts : (fallbackStarts.length > 0 ? fallbackStarts : nodes);
-        baseWord = startPool[Math.floor(Math.random() * startPool.length)].word;
+        const startNode = pickFreshStartNode(nodes, adj, currentWordOverride);
+        baseWord = startNode.word;
+        stepsInCurrentCluster = 0;
       }
 
-      let candidates = (adj.get(baseWord) || []).filter(c => {
-        const edgeKey = `${baseWord}->${c.nextWord}`;
-        const reverseKey = `${c.nextWord}->${baseWord}`;
-        return !usedTransitionsSession.has(edgeKey) && !usedTransitionsSession.has(reverseKey);
+      const recentSet = new Set(recentWordHistory);
+      const last30Set = new Set(recentWordHistory.slice(-30));
+      const lastSig = recentChangedSignatures[recentChangedSignatures.length - 1] || '';
+
+      // Alle Nachbarn des aktuellen Wortes bewerten (Anti-Schleifen-Scoring)
+      const rawNeighbors = (adj.get(baseWord) || []).filter(c => {
+        // Harte Sperre: Niemals ein Wort wählen, das in dieser Partie oder in den letzten 30 Wörtern schon vorkam!
+        return !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord);
       });
 
-      let best = candidates.filter(c => !usedWordsSession.has(c.nextWord) && !recentTargetWords.includes(c.nextWord));
-      if (best.length === 0) best = candidates.filter(c => !recentTargetWords.includes(c.nextWord));
-      if (best.length === 0) best = candidates;
+      if (rawNeighbors.length === 0) {
+        // Sackgasse ohne frische Nachbarn -> Sofortiger Sprung zu einem komplett neuen, unbenutzten Startwort!
+        const freshStart = pickFreshStartNode(nodes, adj, baseWord);
+        const freshNeighbors = (adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+        const chosenFresh = freshNeighbors.length > 0
+          ? shuffleArray(freshNeighbors)[0]
+          : shuffleArray(adj.get(freshStart.word) || [])[0];
 
-      if (best.length === 0) {
-        const freshNodes = shuffleArray(nodes.filter(n => !usedWordsSession.has(n.word) && n.word !== baseWord));
-        const nextStart = freshNodes[0] || nodes[Math.floor(Math.random() * nodes.length)];
-        const altCandidates = (adj.get(nextStart.word) || []).filter(c => !recentTargetWords.includes(c.nextWord));
-        const chosenAlt = (altCandidates.length > 0 ? shuffleArray(altCandidates)[0] : (adj.get(nextStart.word) || [])[0]);
-        if (chosenAlt) {
-          usedWordsSession.add(nextStart.word);
-          usedWordsSession.add(chosenAlt.nextWord);
-          usedTransitionsSession.add(`${nextStart.word}->${chosenAlt.nextWord}`);
-          recentTargetWords.push(chosenAlt.nextWord);
-          if (recentTargetWords.length > 12) recentTargetWords.shift();
+        if (chosenFresh) {
+          stepsInCurrentCluster = 1;
+          recordStepUsage(freshStart.word, chosenFresh.nextWord, chosenFresh.changedIndices);
           return {
-            word: nextStart.word,
-            nextWord: chosenAlt.nextWord,
-            changedIndices: chosenAlt.changedIndices,
-            hint: chosenAlt.hint
+            word: freshStart.word,
+            nextWord: chosenFresh.nextWord,
+            changedIndices: chosenFresh.changedIndices,
+            hint: chosenFresh.hint
           };
         }
       }
 
-      const chosen = shuffleArray(best)[0];
-      usedWordsSession.add(baseWord);
-      usedWordsSession.add(chosen.nextWord);
-      usedTransitionsSession.add(`${baseWord}->${chosen.nextWord}`);
-      recentTargetWords.push(chosen.nextWord);
-      if (recentTargetWords.length > 12) recentTargetWords.shift();
+      // Kandidaten sortieren:
+      // - Bevorzuge Wörter, die auch über mehrere Runden (recentWordHistory) noch nicht dran waren
+      // - Bevorzuge Übergänge, die an anderen Buchstaben-Positionen ansetzen als der letzte Zug (verhindert z. B. ständig nur Position 0 zu tauschen)
+      // - Bevorzuge 2-Buchstaben-Sprünge ab und zu, um aus Reim-Clustern auszubrechen
+      const scored = shuffleArray(rawNeighbors).map(cand => {
+        let score = 0;
+        if (!recentSet.has(cand.nextWord)) score += 100;
+        const sig = cand.changedIndices.join(',');
+        if (sig !== lastSig) score += 35;
+        if (cand.changedIndices.length === 2) score += 20; // Wechselt in ein neues Wortmuster!
+        const nextDegree = (adj.get(cand.nextWord) || []).filter(n => !usedWordsSession.has(n.nextWord)).length;
+        if (nextDegree >= 2) score += 15; // Verhindert Sackgassen im nächsten Zug
+        return { cand, score };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      const chosen = scored[0].cand;
+
+      // Wenn 2 Buchstaben geändert wurden, gilt das als neuer Cluster-Einstieg
+      if (chosen.changedIndices.length === 2) {
+        stepsInCurrentCluster = 1;
+      } else {
+        stepsInCurrentCluster++;
+      }
+
+      recordStepUsage(baseWord, chosen.nextWord, chosen.changedIndices);
 
       return {
         word: baseWord,
