@@ -895,9 +895,18 @@
     // =========================================================================
     // 7. ONLINE-RAUM (SUPABASE REALTIME: BROADCAST + PRESENCE)
     // =========================================================================
-    function generateClientId() {
-      if (window.crypto && crypto.randomUUID) return 'p-' + crypto.randomUUID();
-      return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    function getPersistentClientId() {
+      try {
+        let saved = localStorage.getItem('lv_client_id');
+        if (saved && saved.startsWith('p-')) return saved;
+        const fresh = (window.crypto && crypto.randomUUID)
+          ? 'p-' + crypto.randomUUID()
+          : 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('lv_client_id', fresh);
+        return fresh;
+      } catch (e) {
+        return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
     }
 
     function generateRoomCode() {
@@ -1008,7 +1017,7 @@
       const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 30));
 
       roomCode = generateRoomCode();
-      myPeerId = generateClientId();
+      myPeerId = getPersistentClientId();
       gameState.mode = 'online-host';
       gameState.status = 'menu';
       gameState.startPoints = startPts;
@@ -1081,10 +1090,10 @@
             hostHeartbeatInterval = setInterval(() => {
               if (gameState.status === 'menu') {
                 broadcastLobby();
-              } else if (gameState.status === 'playing' && !gameState.isPaused) {
+              } else if (gameState.status === 'playing' || gameState.status === 'gameover') {
                 broadcastState(null, false, false);
               }
-            }, 2500);
+            }, 1500);
           } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             clearTimeout(connectTimeout);
             setOnlineStatus(`Verbindungsfehler (${status}). Bitte Zugangsdaten & Netz prüfen.`, true);
@@ -1108,7 +1117,7 @@
       }
 
       roomCode = code;
-      myPeerId = generateClientId();
+      myPeerId = getPersistentClientId();
       gameState.mode = 'online-guest';
       gameState.status = 'menu';
 
@@ -1182,9 +1191,19 @@
               }
               sendGuestEvent('join', { name: guestName });
             }, 1000);
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             clearTimeout(connectTimeout);
-            setOnlineStatus(`Verbindungsfehler (${status}) beim Beitritt zu Raum ${code}.`, true);
+            if (gameState.status === 'playing') {
+              // Automatischer stiller Reconnect während eines laufenden Spiels
+              setTimeout(() => {
+                if (gameState.mode === 'online-guest' && gameState.status === 'playing' && roomCode === code) {
+                  document.getElementById('onlineJoinCode').value = code;
+                  joinOnlineRoom();
+                }
+              }, 1500);
+            } else {
+              setOnlineStatus(`Verbindungsfehler (${status}) beim Beitritt zu Raum ${code}.`, true);
+            }
           }
         });
     }
@@ -1203,23 +1222,45 @@
       if (!data || !data.type) return;
 
       if (data.type === 'join') {
+        const cleanName = (data.name || 'Spieler').trim().slice(0, 14);
+        // Prüfen, ob dieser Spieler bereits im Raum/Spiel ist (Reconnect per ID oder Name)
+        let existingPlayer = gameState.players.find(p => p.id === data.id);
+        if (!existingPlayer && gameState.status !== 'menu') {
+          existingPlayer = gameState.players.find(
+            p => p.id !== myPeerId && p.name.trim().toLowerCase() === cleanName.toLowerCase()
+          );
+        }
+
+        if (existingPlayer) {
+          // Alte ID auf die aktuelle Session-ID aktualisieren, damit Züge & Punkte erhalten bleiben
+          existingPlayer.id = data.id;
+          if (cleanName) existingPlayer.name = cleanName;
+          if (gameState.status === 'menu') {
+            updateLobbyUI();
+            broadcastLobby();
+          } else {
+            renderGame(false);
+            broadcastState(null, false, false);
+          }
+          return;
+        }
+
         if (gameState.status !== 'menu' || gameState.players.length >= 6) {
           if (roomChannel) {
             roomChannel.send({
               type: 'broadcast',
               event: 'rejected',
-              payload: { targetId: data.id, reason: 'Raum voll oder Spiel läuft bereits.' }
+              payload: { targetId: data.id, reason: 'Raum voll oder Spiel läuft bereits (falls du schon dabei warst, nutze exakt denselben Spielernamen).' }
             }).catch(() => {});
           }
           return;
         }
-        if (!gameState.players.some(p => p.id === data.id)) {
-          gameState.players.push({
-            id: data.id,
-            name: (data.name || 'Spieler').slice(0, 14),
-            score: gameState.startPoints
-          });
-        }
+
+        gameState.players.push({
+          id: data.id,
+          name: cleanName || 'Spieler',
+          score: gameState.startPoints
+        });
         updateLobbyUI();
         broadcastLobby();
       } else if (data.type === 'key') {
@@ -1851,6 +1892,28 @@
       });
 
       document.getElementById('btnGameOverMenu').addEventListener('click', returnToMenu);
+
+      // Mobile-Schutz: Wenn Handy-Display entsperrt oder Tab wieder aktiv wird, sofort neu verbinden/synchronisieren
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (!roomCode) return;
+
+        if (gameState.mode === 'online-guest') {
+          const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
+          if (!roomChannel || roomChannel.state !== 'joined') {
+            document.getElementById('onlineJoinCode').value = roomCode;
+            joinOnlineRoom();
+          } else {
+            sendGuestEvent('join', { name: guestName });
+          }
+        } else if (gameState.mode === 'online-host') {
+          if (gameState.status === 'menu') {
+            broadcastLobby();
+          } else if (gameState.status === 'playing' || gameState.status === 'gameover') {
+            broadcastState(null, false, false);
+          }
+        }
+      });
     });
   </script>
 </body>
