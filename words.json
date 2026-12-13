@@ -12,10 +12,6 @@
     "hint": "Tätig und unternehmungslustig"
   },
   {
-    "word": "ALORA",
-    "hint": "Italienischer Ausruf (allora)"
-  },
-  {
     "word": "AMPEL",
     "hint": "Regelt den Verkehr mit Rot, Gelb, Grün"
   },
@@ -208,24 +204,12 @@
     "hint": "Völliges Durcheinander"
   },
   {
-    "word": "CHORE",
-    "hint": "Gesangsgruppen (ohne Umlaut) oder Aufgaben"
-  },
-  {
-    "word": "CHORS",
-    "hint": "Des ... (Gesangsgruppe)"
-  },
-  {
     "word": "CLOWN",
     "hint": "Spaßmacher im Zirkus"
   },
   {
     "word": "CREDO",
     "hint": "Glaubensbekenntnis oder Leitsatz"
-  },
-  {
-    "word": "CROWN",
-    "hint": "Krone auf Englisch"
   },
   {
     "word": "DACHS",
@@ -516,10 +500,6 @@
     "hint": "Ursache oder Boden"
   },
   {
-    "word": "GUANO",
-    "hint": "Seevogel-Dünger"
-  },
-  {
     "word": "GUNST",
     "hint": "Wohlwollen & Zuneigung"
   },
@@ -752,10 +732,6 @@
     "hint": "Langjähriges Wetter einer Region"
   },
   {
-    "word": "KLONE",
-    "hint": "Genetisch identische Kopien"
-  },
-  {
     "word": "KLOTZ",
     "hint": "Großes Holzstück"
   },
@@ -814,10 +790,6 @@
   {
     "word": "KROCH",
     "hint": "Schlich auf dem Boden (er ...)"
-  },
-  {
-    "word": "KRONA",
-    "hint": "Schwedische oder isländische Währung"
   },
   {
     "word": "KRONE",
@@ -1100,10 +1072,6 @@
     "hint": "Knabbern wie ein Biber"
   },
   {
-    "word": "NAHRT",
-    "hint": "Ernährt (altertümlich)"
-  },
-  {
     "word": "NARBE",
     "hint": "Bleibende Spur einer Wunde"
   },
@@ -1250,10 +1218,6 @@
   {
     "word": "PLAGE",
     "hint": "Große Mühe oder Insektenplage"
-  },
-  {
-    "word": "PLANO",
-    "hint": "Glatt und eben (Fachbegriff)"
   },
   {
     "word": "PLATT",
@@ -1426,10 +1390,6 @@
   {
     "word": "SACHT",
     "hint": "Vorsichtig & behutsam"
-  },
-  {
-    "word": "SACKE",
-    "hint": "Im ... (Sack)"
   },
   {
     "word": "SAGEN",
@@ -1664,10 +1624,6 @@
     "hint": "Ich bewege mich im Takt der Musik"
   },
   {
-    "word": "TAROS",
-    "hint": "Tropische Knollenpflanzen"
-  },
-  {
     "word": "TASSE",
     "hint": "Henkelgefäß für heißen Kaffee"
   },
@@ -1804,10 +1760,6 @@
     "hint": "Bewegtes Bild / Filmclip"
   },
   {
-    "word": "VIERE",
-    "hint": "Alle ... von sich strecken"
-  },
-  {
     "word": "VOGEL",
     "hint": "Gefiedertes Tier"
   },
@@ -1900,10 +1852,6 @@
     "hint": "Wasserberg im Meer"
   },
   {
-    "word": "WERDE",
-    "hint": "Hilfsverb für die Zukunft (ich ...)"
-  },
-  {
     "word": "WERKE",
     "hint": "Fabriken oder Kunstwerke"
   },
@@ -1988,10 +1936,6 @@
     "hint": "Elegantes Luxusboot"
   },
   {
-    "word": "ZAHRT",
-    "hint": "Fein und empfindsam"
-  },
-  {
     "word": "ZECHE",
     "hint": "Kohlebergwerk im Ruhrgebiet"
   },
@@ -2014,10 +1958,6 @@
   {
     "word": "ZIEGE",
     "hint": "Meckerndes Nutztier"
-  },
-  {
-    "word": "ZIERE",
-    "hint": "Schmücke oder sei nicht so schüchtern!"
   },
   {
     "word": "ZUCHT",
