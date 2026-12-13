@@ -65,7 +65,7 @@
   },
   {
     "word": "BELAG",
-    "hint": "Brotbelag oder Straßenbelag"
+    "hint": "Schicht auf Brot, Straße oder Dach"
   },
   {
     "word": "BELEG",
@@ -117,7 +117,7 @@
   },
   {
     "word": "BLOCK",
-    "hint": "Notizblock oder großer Stein"
+    "hint": "Quader aus Stein oder Holz bzw. Notizheft"
   },
   {
     "word": "BLUME",
@@ -181,7 +181,7 @@
   },
   {
     "word": "BUCHS",
-    "hint": "Immergrüner Gartenstrauch (Buchsbaum)"
+    "hint": "Immergrüner Zierstrauch im Garten"
   },
   {
     "word": "BUCHT",
@@ -265,7 +265,7 @@
   },
   {
     "word": "DRUCK",
-    "hint": "Pressen oder Zeitungsdruck"
+    "hint": "Kraft pro Fläche oder Buchherstellung"
   },
   {
     "word": "DUNST",
@@ -277,7 +277,7 @@
   },
   {
     "word": "ECHSE",
-    "hint": "Kriechtier wie Eidechse oder Gecko"
+    "hint": "Schuppiges Kriechtier wie Gecko oder Leguan"
   },
   {
     "word": "ECHTE",
@@ -401,7 +401,7 @@
   },
   {
     "word": "FRAGE",
-    "hint": "Satz mit Fragezeichen am Ende"
+    "hint": "Wissbegierige Erkundigung nach einer Antwort"
   },
   {
     "word": "FRONT",
@@ -445,7 +445,7 @@
   },
   {
     "word": "GELEG",
-    "hint": "Gelege (Wortstamm)"
+    "hint": "Eiernest im Gras oder Schilf (Wortstamm)"
   },
   {
     "word": "GICHT",
@@ -633,7 +633,7 @@
   },
   {
     "word": "KALKE",
-    "hint": "Streiche mit Kalk!"
+    "hint": "Überziehe mit weißem Mauerputz!"
   },
   {
     "word": "KALTE",
@@ -681,7 +681,7 @@
   },
   {
     "word": "KELCH",
-    "hint": "Trinkpokal oder Blütenkelch"
+    "hint": "Hoher Trinkbecher oder Teil einer Blüte"
   },
   {
     "word": "KELLE",
@@ -717,7 +717,7 @@
   },
   {
     "word": "KLEID",
-    "hint": "Einteiliges Damen-Kleidungsstück"
+    "hint": "Einteiliges Damen-Outfitsstück"
   },
   {
     "word": "KLEIN",
@@ -781,7 +781,7 @@
   },
   {
     "word": "KREUZ",
-    "hint": "Symbol mit zwei gekreuzten Linien"
+    "hint": "Schnittpunkt zweier Linien im rechten Winkel"
   },
   {
     "word": "KRISE",
@@ -893,7 +893,7 @@
   },
   {
     "word": "LIEGE",
-    "hint": "Sonnenliege am Strand"
+    "hint": "Verstellbare Garten- oder Strandmöbel-Fläche"
   },
   {
     "word": "LILIE",
@@ -957,7 +957,7 @@
   },
   {
     "word": "MARKE",
-    "hint": "Briefmarke oder Produktmarke"
+    "hint": "Kennzeichen eines Herstellers oder Postwertzeichen"
   },
   {
     "word": "MARKT",
@@ -997,7 +997,7 @@
   },
   {
     "word": "METER",
-    "hint": "100 Zentimeter"
+    "hint": "Einheit für Längen im Alltag"
   },
   {
     "word": "MEUTE",
@@ -1089,7 +1089,7 @@
   },
   {
     "word": "NESTE",
-    "hint": "Im ... (Vogelnest)"
+    "hint": "Darinnen brüten Vögel"
   },
   {
     "word": "NICHT",
@@ -1161,7 +1161,7 @@
   },
   {
     "word": "PASTE",
-    "hint": "Dickflüssige Creme (z. B. Zahnpasta)"
+    "hint": "Zähflüssige Masse aus der Tube"
   },
   {
     "word": "PATEN",
@@ -1177,7 +1177,7 @@
   },
   {
     "word": "PAUSE",
-    "hint": "Kurze Unterbrechung oder Schulpause"
+    "hint": "Kurze Unterbrechung oder Erholungszeit"
   },
   {
     "word": "PEGEL",
@@ -1189,7 +1189,7 @@
   },
   {
     "word": "PFALZ",
-    "hint": "Weinregion in Rheinland-Pfalz"
+    "hint": "Weinbaugebiet im Südwesten Deutschlands"
   },
   {
     "word": "PFERD",
@@ -1217,7 +1217,7 @@
   },
   {
     "word": "PLAGE",
-    "hint": "Große Mühe oder Insektenplage"
+    "hint": "Große Last oder lästiges Übel"
   },
   {
     "word": "PLATT",
@@ -1341,7 +1341,7 @@
   },
   {
     "word": "REICH",
-    "hint": "Wohlhabend oder Königreich"
+    "hint": "Sehr vermögend oder großes Herrschaftsgebiet"
   },
   {
     "word": "REISE",
@@ -1377,7 +1377,7 @@
   },
   {
     "word": "ROSTE",
-    "hint": "Setze Rost an!"
+    "hint": "Bilde braunen Belag auf Eisen!"
   },
   {
     "word": "RÜSTE",
@@ -1453,7 +1453,7 @@
   },
   {
     "word": "SEITE",
-    "hint": "Blatt im Buch oder Webseite"
+    "hint": "Blatt eines Buches oder linke/rechte Richtung"
   },
   {
     "word": "SENKE",
@@ -1465,7 +1465,7 @@
   },
   {
     "word": "SICHT",
-    "hint": "Ausblick oder Fernsicht"
+    "hint": "Blickfeld oder Ferne beim Ausblick"
   },
   {
     "word": "SIEGE",
@@ -1501,7 +1501,7 @@
   },
   {
     "word": "SPEIS",
-    "hint": "Mörtel oder Speisekammer"
+    "hint": "Mörtel auf dem Bau"
   },
   {
     "word": "SPIEL",
@@ -1521,7 +1521,7 @@
   },
   {
     "word": "SPURT",
-    "hint": "Schneller Endspurt im Rennen"
+    "hint": "Plötzliche Tempo-Steigerung"
   },
   {
     "word": "STAAT",
@@ -1589,7 +1589,7 @@
   },
   {
     "word": "STÜCK",
-    "hint": "Teil eines Ganzen oder Theaterstück"
+    "hint": "Einzelner Teil eines Ganzen"
   },
   {
     "word": "SUCHE",
@@ -1605,11 +1605,11 @@
   },
   {
     "word": "TAGEN",
-    "hint": "Mehrere Tage lang oder tagen"
+    "hint": "Mehrtägige Konferenz abhalten"
   },
   {
     "word": "TANKE",
-    "hint": "Ich ... Benzin an der Tankstelle"
+    "hint": "Ich fülle Kraftstoff ein"
   },
   {
     "word": "TANNE",
@@ -1629,7 +1629,7 @@
   },
   {
     "word": "TASTE",
-    "hint": "Knopf auf der Tastatur"
+    "hint": "Knopf an Klavier, Handy oder Computer"
   },
   {
     "word": "TATEN",
@@ -1685,7 +1685,7 @@
   },
   {
     "word": "TOLLE",
-    "hint": "Haartolle oder großartige"
+    "hint": "Hohe Haarschopf-Welle oder großartige"
   },
   {
     "word": "TONNE",
@@ -1701,11 +1701,11 @@
   },
   {
     "word": "TRAGE",
-    "hint": "Krankentrage oder ich ..."
+    "hint": "Bahre zum Transport Verletzter"
   },
   {
     "word": "TRANK",
-    "hint": "Zaubergetränk oder er trank"
+    "hint": "Flüssiger Zauber- oder Heiltrunk"
   },
   {
     "word": "TRAUM",
@@ -1717,7 +1717,7 @@
   },
   {
     "word": "TRICK",
-    "hint": "Geschickter Kniff oder Zaubertrick"
+    "hint": "Pfiffiger Kniff oder geschickter Schachzug"
   },
   {
     "word": "TROLL",
@@ -1765,7 +1765,7 @@
   },
   {
     "word": "VOLKE",
-    "hint": "Dem ... (Volk)"
+    "hint": "Der Gemeinschaft der Bürger"
   },
   {
     "word": "VOLLE",
@@ -1777,7 +1777,7 @@
   },
   {
     "word": "WACHE",
-    "hint": "Wachposten oder Polizeiwache"
+    "hint": "Nachtdienst oder Dienststelle der Polizei"
   },
   {
     "word": "WACHS",
@@ -1793,7 +1793,7 @@
   },
   {
     "word": "WAHRT",
-    "hint": "Bewahrt oder beschützt"
+    "hint": "Hält aufrecht oder schützt vor Verlust"
   },
   {
     "word": "WALKE",
@@ -1853,7 +1853,7 @@
   },
   {
     "word": "WERKE",
-    "hint": "Fabriken oder Kunstwerke"
+    "hint": "Fabrikanlagen oder literarische/musikalische Schöpfungen"
   },
   {
     "word": "WERTE",
@@ -1885,11 +1885,11 @@
   },
   {
     "word": "WIRKE",
-    "hint": "Erziele eine Wirkung!"
+    "hint": "Entfalte einen Effekt!"
   },
   {
     "word": "WISCH",
-    "hint": "Schneller Wisch oder Zettel (ugs.)"
+    "hint": "Flüchtiger Zettel oder schnelles Putzen (ugs.)"
   },
   {
     "word": "WITZE",
@@ -1925,7 +1925,7 @@
   },
   {
     "word": "WÜRZE",
-    "hint": "Aroma durch Gewürze"
+    "hint": "Geschmacksgebende Zutat beim Kochen"
   },
   {
     "word": "WÜSTE",
@@ -1961,7 +1961,7 @@
   },
   {
     "word": "ZUCHT",
-    "hint": "Gezielte Aufzucht von Tieren"
+    "hint": "Gezielte Vermehrung von Tieren oder Pflanzen"
   },
   {
     "word": "ZWANG",
