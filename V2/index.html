@@ -1,1 +1,2040 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lettervorhersage" />
+  <title>Lettervorhersage – Das Party-Wortspiel</title>
 
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    if (typeof window.supabase === 'undefined') {
+      document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+    }
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #132244 0%, #060b19 75%);
+      color: #f8fafc;
+      min-height: 100dvh;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .tile-fixed {
+      background: linear-gradient(145deg, #16223f, #0d1526);
+      border: 2px solid #2a3c66;
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.45);
+    }
+
+    .tile-target {
+      background: linear-gradient(145deg, #f59e0b, #d97706);
+      border: 2px solid #fde68a;
+      color: #060b19;
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+    }
+
+    .tile-target-filled {
+      background: linear-gradient(145deg, #06b6d4, #0284c7);
+      border: 2px solid #a5f3fc;
+      color: #060b19;
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.6);
+    }
+
+    .tile-solved {
+      background: linear-gradient(145deg, #10b981, #059669) !important;
+      border: 2px solid #a7f3d0 !important;
+      color: #022c22 !important;
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.8), inset 0 2px 6px rgba(255, 255, 255, 0.5) !important;
+      transform: scale(1.06);
+    }
+
+    @keyframes pulseSuccess {
+      0% { transform: scale(0.96); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1.04); }
+    }
+    .animate-success {
+      animation: pulseSuccess 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes flipIn {
+      0% { transform: perspective(400px) rotateX(85deg) scale(0.92); opacity: 0.3; }
+      100% { transform: perspective(400px) rotateX(0deg) scale(1); opacity: 1; }
+    }
+    .animate-flip {
+      animation: flipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shakeError 0.38s ease-in-out;
+    }
+
+    .key-btn {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid #334155;
+      box-shadow: 0 3px 0 #020617;
+      transition: transform 0.06s, background 0.1s;
+    }
+    .key-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #020617;
+      background: #334155;
+    }
+    .key-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between">
+
+  <!-- KOPFZEILE -->
+  <header class="w-full max-w-2xl mx-auto px-4 pt-3 pb-2 flex items-center justify-between border-b border-slate-800/80">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-amber-500/30">
+        L
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-black tracking-wider uppercase leading-none text-white">
+          Letter<span class="text-amber-400">vorhersage</span>
+        </h1>
+        <p class="text-[11px] text-cyan-400 font-semibold tracking-widest uppercase">Party-Wortspiel</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnInstall" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-bold hover:bg-amber-500/30 transition">
+        App installieren
+      </button>
+      <button id="btnMute" title="Ton an/aus" class="w-9 h-9 rounded-xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-200 hover:bg-slate-700 active:scale-95 transition">
+        🔊
+      </button>
+      <button id="btnHome" class="hidden px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold text-slate-300 hover:bg-slate-700 transition">
+        Menü
+      </button>
+    </div>
+  </header>
+
+  <!-- HAUPTBEREICH -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-3 flex flex-col justify-center">
+
+    <!-- 1. STARTBILDSCHIRM -->
+    <section id="screenMenu" class="space-y-5 my-auto">
+      <div class="text-center space-y-2 py-2">
+        <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold uppercase tracking-widest">
+          Inspiriert von „Wer stiehlt mir die Show?“
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+          Schnell denken.<br /><span class="text-amber-400">Buchstaben tauschen.</span>
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+          Ersetze nur die markierten Buchstaben, stoppe deine Schachuhr und gib an den nächsten Spieler weiter!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <button id="btnModeLocal" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-amber-400/80 transition shadow-xl active:scale-[0.98]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-2xl">📱</span>
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300">1 Gerät</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Lokal (Pass & Play)</h3>
+          <p class="text-xs text-slate-400 mt-1">2–6 Spieler an einem Smartphone oder Tablet. Perfekt für die Couch.</p>
+        </button>
+
+        <button id="btnModeOnline" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-cyan-400/80 transition shadow-xl active:scale-[0.98]">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-2xl">🌐</span>
+            <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Supabase Live</span>
+          </div>
+          <h3 class="text-lg font-extrabold text-white group-hover:text-cyan-300 transition">Online-Raum</h3>
+          <p class="text-xs text-slate-400 mt-1">Jeder spielt auf seinem eigenen Smartphone mit 4-stelligem Raum-Code.</p>
+        </button>
+      </div>
+
+      <div class="text-center">
+        <span id="wordPoolBadge" class="inline-block px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-[11px] font-semibold text-slate-400">
+          Lade Wort-Pool...
+        </span>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-300 space-y-1.5">
+        <p class="font-bold text-amber-400 uppercase tracking-wider text-[11px]">Kurzregeln:</p>
+        <ul class="list-disc list-inside space-y-1 text-slate-300">
+          <li>Jeder startet mit <strong>30 Punkten</strong> (einstellbar).</li>
+          <li>Solange du dran bist, verlierst du <strong>1 Punkt pro Sekunde</strong>.</li>
+          <li>Tippe <strong>nur die farbig markierten Buchstaben</strong> ein.</li>
+          <li>Bei <strong>0 Punkten</strong> ist das Spiel vorbei!</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 2. LOKAL SETUP -->
+    <section id="screenLocalSetup" class="hidden space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-black text-white">Lokales Spiel einrichten</h2>
+        <button id="btnBackFromLocal" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">← Zurück</button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Spieleranzahl (1–6)</label>
+            <select id="localPlayerCount" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
+              <option value="1">1 Spieler (Solo)</option>
+              <option value="2">2 Spieler</option>
+              <option value="3" selected>3 Spieler</option>
+              <option value="4">4 Spieler</option>
+              <option value="5">5 Spieler</option>
+              <option value="6">6 Spieler</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Startpunkte</label>
+            <input id="localStartPoints" type="number" min="10" max="500" step="5" value="30"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div id="localNamesContainer" class="space-y-2.5"></div>
+      </div>
+
+      <button id="btnStartLocalGame" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-amber-500/30 active:scale-[0.98] transition">
+        Spiel starten ▶
+      </button>
+    </section>
+
+    <!-- 3. ONLINE LOBBY -->
+    <section id="screenOnlineSetup" class="hidden space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-black text-white">Online-Raum <span class="text-xs font-bold text-emerald-400 align-middle">· Supabase Realtime</span></h2>
+        <button id="btnBackFromOnline" class="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800">← Zurück</button>
+      </div>
+
+      <div id="onlineChoicePanel" class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-4">
+        <details id="supabaseConfigDetails" class="rounded-xl bg-slate-950/90 border border-slate-800 p-3 text-xs">
+          <summary class="cursor-pointer font-bold text-emerald-400 flex items-center justify-between">
+            <span>⚙️ Supabase-Verbindung (<span id="sbConfigBadge">Bereit ✓</span>)</span>
+            <span class="text-[11px] text-slate-400">Details</span>
+          </summary>
+          <div class="mt-3 space-y-2.5 pt-2 border-t border-slate-800">
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Deine <strong>Supabase Project URL</strong> und der <strong>Publishable / Anon Key</strong> sind bereits fest hinterlegt. Optional kannst du sie hier überschreiben.
+            </p>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Project URL</label>
+              <input id="sbUrlInput" type="url" placeholder="https://xyzcompany.supabase.co"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">Anon / Publishable Key</label>
+              <input id="sbKeyInput" type="text" placeholder="sb_publishable_..."
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs focus:outline-none focus:border-emerald-400" />
+            </div>
+            <button id="btnSaveSbConfig" type="button" class="w-full py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-bold text-xs transition">
+              Zugangsdaten speichern
+            </button>
+          </div>
+        </details>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Dein Spielername</label>
+          <input id="onlinePlayerName" type="text" maxlength="14" placeholder="z. B. Alex"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-cyan-400" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-amber-400">Raum erstellen (Host)</h3>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Startpunkte</label>
+              <input id="onlineStartPoints" type="number" min="10" max="500" step="5" value="30"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-sm" />
+            </div>
+            <button id="btnCreateRoom" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
+              Raum erstellen
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-cyan-400">Raum beitreten</h3>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">4-stelliger Raum-Code</label>
+              <input id="onlineJoinCode" type="text" maxlength="4" placeholder="A7K9"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-black text-sm uppercase tracking-widest text-center" />
+            </div>
+            <button id="btnJoinRoom" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
+              Beitreten
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="onlineStatusBox" class="hidden p-3.5 rounded-xl bg-slate-900 border border-cyan-500/40 text-center space-y-2">
+        <p id="onlineStatusText" class="text-sm font-semibold text-cyan-300">Verbinde...</p>
+        <button id="btnOnlineRetry" class="hidden px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600">
+          Erneut versuchen
+        </button>
+      </div>
+
+      <div id="onlineLobbyPanel" class="hidden p-4 rounded-2xl bg-slate-900/95 border border-slate-700 space-y-4">
+        <div class="flex items-center justify-between bg-slate-950 p-3.5 rounded-xl border border-amber-500/40">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Raum-Code</p>
+            <p id="lobbyRoomCode" class="text-3xl font-black tracking-[0.22em] text-amber-400">----</p>
+          </div>
+          <button id="btnCopyCode" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-white active:scale-95 transition">
+            Kopieren
+          </button>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Verbundene Spieler (<span id="lobbyPlayerCount">1</span>/6):
+          </p>
+          <ul id="lobbyPlayerList" class="space-y-1.5"></ul>
+        </div>
+
+        <button id="btnStartOnlineGame" class="hidden w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-base uppercase tracking-wider shadow-lg shadow-amber-500/30">
+          Spiel für alle starten ▶
+        </button>
+        <p id="guestWaitHint" class="hidden text-center text-xs text-cyan-300 font-semibold animate-pulse">
+          Warte darauf, dass der Host das Spiel startet...
+        </p>
+      </div>
+    </section>
+
+    <!-- 4. AKTIVES SPIELFELD -->
+    <section id="screenGame" class="hidden flex-col justify-between space-y-3 my-auto relative">
+      <div id="scoreboard" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+
+      <div class="text-center">
+        <span id="turnBanner" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40">
+          Du bist dran!
+        </span>
+      </div>
+
+      <div id="wordTilesRow" class="flex justify-center items-center gap-2 sm:gap-3 py-1"></div>
+
+      <div class="mx-auto w-full max-w-md p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/35 text-center shadow-lg">
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-400 mb-0.5">Hinweis</p>
+        <p id="hintText" class="text-lg sm:text-xl font-black text-white tracking-wide">---</p>
+      </div>
+
+      <div class="flex justify-center">
+        <button id="btnSkip" class="px-4 py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/40 text-rose-300 text-xs font-bold tracking-wide active:scale-95 transition">
+          Überspringen (-5 Sek. Strafe)
+        </button>
+      </div>
+
+      <div id="keyboardContainer" class="pt-1 space-y-1.5 select-none"></div>
+
+      <!-- Spielerwechsel-Pause Overlay -->
+      <div id="turnPauseOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-5">
+        <div class="w-full max-w-sm p-6 rounded-3xl bg-slate-900 border-2 border-amber-400/70 text-center space-y-4 shadow-2xl">
+          <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black uppercase tracking-widest">
+            Spielerwechsel
+          </span>
+          <div>
+            <p class="text-xs text-slate-400 uppercase font-bold">Nächster Spieler:</p>
+            <h3 id="pauseNextPlayerName" class="text-2xl sm:text-3xl font-black text-white mt-0.5">---</h3>
+          </div>
+          <div class="py-2">
+            <div id="pauseCountdownCircle" class="w-16 h-16 mx-auto rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-2xl font-black text-amber-300">
+              5
+            </div>
+            <p id="pauseCountdownLabel" class="text-xs text-slate-400 mt-2">Startet in 5s...</p>
+          </div>
+          <button id="btnReadyNow" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg shadow-amber-500/30 active:scale-95 transition">
+            Ich bin bereit! (Jetzt starten)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SPIELENDE / SIEGEREHRUNG -->
+    <section id="screenGameOver" class="hidden space-y-5 my-auto text-center">
+      <div class="space-y-1">
+        <div class="text-4xl">🏆</div>
+        <h2 class="text-2xl sm:text-3xl font-black text-white">Spielende!</h2>
+        <p id="loserAnnouncement" class="text-sm text-rose-400 font-bold"></p>
+      </div>
+
+      <div id="rankingList" class="space-y-2 text-left max-w-md mx-auto"></div>
+
+      <div class="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-2">
+        <button id="btnPlayAgain" class="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg">
+          Nochmal spielen
+        </button>
+        <button id="btnGameOverMenu" class="flex-1 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm uppercase tracking-wider">
+          Menü
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // SUPABASE REALTIME KONFIGURATION
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://uzfibxkffiozzvprkxpo.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_sKLWHpkoITaJ76Qp_Ek7tQ_xCogxVnq';
+
+    // =========================================================================
+    // 1. PWA SETUP
+    // =========================================================================
+    (function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#060b19"/><rect x="48" y="48" width="416" height="416" rx="85" fill="#f59e0b"/><text x="256" y="355" font-family="sans-serif" font-weight="900" font-size="300" text-anchor="middle" fill="#060b19">L</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+        const manifest = {
+          name: 'Lettervorhersage – Party-Wortspiel',
+          short_name: 'Lettervorhersage',
+          description: 'Das schnelle TV-Show-Wortspiel mit Schachuhr',
+          start_url: window.location.href,
+          scope: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#060b19',
+          theme_color: '#060b19',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(link);
+
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+          const swCode = `
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (e) {}
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btnInstall');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    // =========================================================================
+    // 2. EXTERNER WORT-POOL (words.json) & DYNAMISCHER KETTEN-ASSEMBLER
+    // =========================================================================
+    const FALLBACK_WORD_POOL = [{"word": "PASTA", "hint": "Italienische Nudeln"}, {"word": "PISTE", "hint": "Abfahrt beim Skifahren"}, {"word": "HIRTE", "hint": "Hütet Schafe"}, {"word": "HARFE", "hint": "Großes Zupfinstrument"}, {"word": "KARTE", "hint": "Landplan oder Eintrittsticket"}, {"word": "KANTE", "hint": "Scharfer Rand"}, {"word": "TANTE", "hint": "Schwester von Mutter oder Vater"}, {"word": "TANNE", "hint": "Klassischer Weihnachtsbaum"}, {"word": "KANNE", "hint": "Gefäß für Kaffee oder Tee"}, {"word": "SONNE", "hint": "Stern am Taghimmel"}, {"word": "TONNE", "hint": "1.000 Kilogramm oder Müllbehälter"}, {"word": "WONNE", "hint": "Große Freude & Glückseligkeit"}, {"word": "NONNE", "hint": "Ordensschwester im Kloster"}, {"word": "SORTE", "hint": "Bestimmte Art oder Variante"}, {"word": "TORTE", "hint": "Festlicher Sahnekuchen"}, {"word": "WORTE", "hint": "Gesprochene Begriffe"}, {"word": "WERTE", "hint": "Ideale oder Messzahlen"}, {"word": "FORST", "hint": "Bewirtschafteter Wald"}, {"word": "DURST", "hint": "Verlangen nach Wasser"}, {"word": "WURST", "hint": "Herzhafter Brotbelag"}, {"word": "GUNST", "hint": "Wohlwollen & Zuneigung"}, {"word": "KUNST", "hint": "Malerei, Musik & Skulptur"}, {"word": "DUNST", "hint": "Feiner Nebel oder Küchendampf"}, {"word": "STEIN", "hint": "Hartes Mineral / Felsenstück"}, {"word": "STERN", "hint": "Leuchtet nachts am Himmel"}, {"word": "STIRN", "hint": "Obere Partie des Gesichts"}, {"word": "STIER", "hint": "Sternzeichen & männliches Rind"}, {"word": "STIEL", "hint": "Langer Griff eines Besens"}, {"word": "SPIEL", "hint": "Brett-, Karten- oder Videospaß"}, {"word": "SPION", "hint": "Geheimagent"}, {"word": "BETON", "hint": "Grauer Baustoff aus Zement"}, {"word": "SALON", "hint": "Friseurladen oder Empfangssaal"}, {"word": "BALON", "hint": "Historische Korbball-Variante"}, {"word": "TRAUM", "hint": "Erlebnis im Schlaf"}, {"word": "RAUCH", "hint": "Steigt vom Lagerfeuer auf"}, {"word": "BAUCH", "hint": "Körpermitte"}, {"word": "LAUCH", "hint": "Porree-Gemüse"}, {"word": "TAUCH", "hint": "Ab ins Wasser!"}, {"word": "TUSCH", "hint": "Kurze Orchester-Fanfare"}, {"word": "BUSCH", "hint": "Dichter Strauch im Garten"}, {"word": "FISCH", "hint": "Tier mit Kiemen und Flossen"}, {"word": "TISCH", "hint": "Möbelstück zum Essen oder Arbeiten"}, {"word": "WISCH", "hint": "Schneller Wisch oder Zettel (ugs.)"}, {"word": "WOLKE", "hint": "Schwebt weiß am Himmel"}, {"word": "WELLE", "hint": "Wasserberg im Meer"}];
+
+    let WORD_POOL = [...FALLBACK_WORD_POOL];
+    let WORD_CHAINS = [];
+    let wordPoolSource = 'Eingebauter Basis-Pool';
+
+    function getChangedIndices(w1, w2) {
+      const a = [...w1];
+      const b = [...w2];
+      if (a.length !== 5 || b.length !== 5) return null;
+      const diffs = [];
+      for (let i = 0; i < 5; i++) {
+        if (a[i] !== b[i]) diffs.push(i);
+      }
+      return (diffs.length >= 1 && diffs.length <= 2) ? diffs : null;
+    }
+
+    function assembleDynamicChains(pool) {
+      const uniqueMap = new Map();
+      for (const item of pool) {
+        if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
+        const w = item.word.trim().toUpperCase();
+        const h = item.hint.trim();
+        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
+          uniqueMap.set(w, { word: w, hint: h });
+        }
+      }
+      const nodes = Array.from(uniqueMap.values());
+      if (nodes.length < 2) return [];
+
+      const adj = new Map();
+      nodes.forEach(n => adj.set(n.word, []));
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = 0; j < nodes.length; j++) {
+          if (i === j) continue;
+          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+          if (diffs) {
+            adj.get(nodes[i].word).push({
+              nextWord: nodes[j].word,
+              changedIndices: diffs,
+              hint: nodes[j].hint
+            });
+          }
+        }
+      }
+
+      const shuffledStarts = shuffleArray(nodes.filter(n => adj.get(n.word).length > 0));
+      const assembledChains = [];
+      const usedTransitions = new Set();
+
+      for (const startNode of shuffledStarts) {
+        let currentWord = startNode.word;
+        const visitedInChain = new Set([currentWord]);
+        const steps = [];
+
+        while (steps.length < 14) {
+          const candidates = adj.get(currentWord) || [];
+          const fresh = candidates.filter(c => !visitedInChain.has(c.nextWord));
+          if (fresh.length === 0) break;
+
+          const unseenEdge = fresh.filter(c => !usedTransitions.has(`${currentWord}->${c.nextWord}`));
+          const choicePool = unseenEdge.length > 0 ? unseenEdge : fresh;
+          const chosen = choicePool[Math.floor(Math.random() * choicePool.length)];
+
+          steps.push({
+            word: currentWord,
+            nextWord: chosen.nextWord,
+            changedIndices: chosen.changedIndices,
+            hint: chosen.hint
+          });
+
+          usedTransitions.add(`${currentWord}->${chosen.nextWord}`);
+          visitedInChain.add(chosen.nextWord);
+          currentWord = chosen.nextWord;
+        }
+
+        if (steps.length >= 2) {
+          assembledChains.push(steps);
+        }
+      }
+
+      return assembledChains;
+    }
+
+    async function loadWordPoolFromJson() {
+      try {
+        const response = await fetch('./words.json?v=' + Date.now(), { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data.words) ? data.words : []);
+        const chains = assembleDynamicChains(list);
+        if (chains.length > 0) {
+          WORD_POOL = list;
+          WORD_CHAINS = chains;
+          wordPoolSource = `words.json (${list.length} Wörter)`;
+          updatePoolStatusBadge();
+          return;
+        }
+      } catch (err) {}
+      WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
+      wordPoolSource = `Basis-Pool (${FALLBACK_WORD_POOL.length} Wörter)`;
+      updatePoolStatusBadge();
+    }
+
+    function updatePoolStatusBadge() {
+      const badge = document.getElementById('wordPoolBadge');
+      if (badge) {
+        badge.textContent = `Wort-Pool: ${wordPoolSource} · ${WORD_CHAINS.length} dynamische Ketten`;
+      }
+    }
+
+    WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
+
+    // =========================================================================
+    // 3. WEB AUDIO API SOUND-ENGINE
+    // =========================================================================
+    let audioCtx = null;
+    let isMuted = false;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playSound(type) {
+      if (isMuted) return;
+      ensureAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'tick') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      } else if (type === 'tickUrgent') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1180, now);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.start(now);
+        osc.stop(now + 0.075);
+      } else if (type === 'pling') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now);
+        osc.frequency.setValueAtTime(880, now + 0.09);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.46);
+      } else if (type === 'wrong') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(125, now + 0.22);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'buzzer') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(75, now + 0.75);
+        gain.gain.setValueAtTime(0.26, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+        osc.start(now);
+        osc.stop(now + 0.82);
+      }
+    }
+
+    // =========================================================================
+    // 4. SPIELZUSTAND & ZUFALLS-GENERATOR
+    // =========================================================================
+    let gameState = {
+      mode: 'local', // 'local' | 'online-host' | 'online-guest'
+      status: 'menu', // 'menu' | 'playing' | 'gameover'
+      players: [],
+      activeIndex: 0,
+      chainOrder: [],
+      chainOrderPos: 0,
+      stepIndex: 0,
+      currentInput: {},
+      isSolvedReveal: false,
+      isPaused: false,
+      pauseSecondsLeft: 5,
+      loserName: '',
+      startPoints: 30,
+      solvedWordsCount: 0
+    };
+
+    let lastStartWord = '';
+    let clockInterval = null;
+    let pauseInterval = null;
+
+    // Supabase Realtime Variablen
+    let supabaseClient = null;
+    let roomChannel = null;
+    let myPeerId = '';
+    let roomCode = '';
+    let connectTimeout = null;
+    let guestJoinRetryInterval = null;
+    let hostHeartbeatInterval = null;
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    let cachedGraph = null;
+    let cachedGraphPoolSize = -1;
+    let usedWordsSession = new Set();
+    let usedTransitionsSession = new Set();
+    let recentWordHistory = [];
+    let recentChangedSignatures = [];
+    let stepsInCurrentCluster = 0;
+
+    function loadPersistentHistory() {
+      try {
+        const raw = localStorage.getItem('lv_recent_words');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.slice(-120) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function savePersistentHistory(list) {
+      try {
+        localStorage.setItem('lv_recent_words', JSON.stringify(list.slice(-120)));
+      } catch (e) {}
+    }
+
+    function resetAntiRepeatMemory() {
+      usedWordsSession = new Set();
+      usedTransitionsSession = new Set();
+      recentWordHistory = loadPersistentHistory();
+      recentChangedSignatures = [];
+      stepsInCurrentCluster = 0;
+    }
+
+    function getWordPatternKey(word) {
+      // Erfasst Wortfamilie / Stamm-Cluster (z. B. gleiche 3er-Sequenz oder gleiche Endung), um Schleifen in einer Endung zu verhindern
+      const chars = [...word];
+      return chars.slice(1, 4).join('') + '|' + chars.slice(2).join('');
+    }
+
+    function buildAdjacencyGraph(pool) {
+      if (cachedGraph && cachedGraphPoolSize === pool.length) {
+        return cachedGraph;
+      }
+      const uniqueMap = new Map();
+      for (const item of pool) {
+        if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
+        const w = item.word.trim().toUpperCase();
+        const h = item.hint.trim();
+        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
+          uniqueMap.set(w, { word: w, hint: h });
+        }
+      }
+      const nodes = Array.from(uniqueMap.values());
+      const adj = new Map();
+      nodes.forEach(n => adj.set(n.word, []));
+
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = 0; j < nodes.length; j++) {
+          if (i === j) continue;
+          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+          if (diffs) {
+            adj.get(nodes[i].word).push({
+              nextWord: nodes[j].word,
+              changedIndices: diffs,
+              hint: nodes[j].hint
+            });
+          }
+        }
+      }
+      cachedGraph = { nodes, adj };
+      cachedGraphPoolSize = pool.length;
+      return cachedGraph;
+    }
+
+    function recordStepUsage(fromWord, toWord, changedIndices) {
+      usedWordsSession.add(fromWord);
+      usedWordsSession.add(toWord);
+      usedTransitionsSession.add(`${fromWord}->${toWord}`);
+      usedTransitionsSession.add(`${toWord}->${fromWord}`);
+
+      recentWordHistory.push(fromWord, toWord);
+      if (recentWordHistory.length > 120) {
+        recentWordHistory = recentWordHistory.slice(-120);
+      }
+      savePersistentHistory(recentWordHistory);
+
+      const sig = changedIndices.join(',');
+      recentChangedSignatures.push(sig);
+      if (recentChangedSignatures.length > 4) {
+        recentChangedSignatures.shift();
+      }
+    }
+
+    function pickFreshStartNode(nodes, adj, excludeWord = null) {
+      const valid = nodes.filter(n => n.word !== excludeWord && (adj.get(n.word) || []).length >= 2);
+      const pool = valid.length > 0 ? valid : nodes.filter(n => n.word !== excludeWord && (adj.get(n.word) || []).length > 0);
+      if (pool.length === 0) return nodes[0];
+
+      const recentSet = new Set(recentWordHistory);
+      const recentPatterns = new Set(recentWordHistory.slice(-12).map(getWordPatternKey));
+
+      // 1. Komplett unbenutzt (weder in dieser Partie noch in den letzten 120 Wörtern) + anderes Wortmuster
+      let tier1 = pool.filter(n => !usedWordsSession.has(n.word) && !recentSet.has(n.word) && !recentPatterns.has(getWordPatternKey(n.word)));
+      if (tier1.length > 0) return shuffleArray(tier1)[0];
+
+      // 2. In dieser Partie noch unbenutzt & nicht in den letzten 40 Wörtern
+      const last40 = new Set(recentWordHistory.slice(-40));
+      let tier2 = pool.filter(n => !usedWordsSession.has(n.word) && !last40.has(n.word));
+      if (tier2.length > 0) return shuffleArray(tier2)[0];
+
+      // 3. In dieser Partie noch unbenutzt
+      let tier3 = pool.filter(n => !usedWordsSession.has(n.word));
+      if (tier3.length > 0) return shuffleArray(tier3)[0];
+
+      // Reset der Session-Sperre, wenn wirklich alle 500+ Wörter durchgespielt wurden
+      usedWordsSession.clear();
+      usedTransitionsSession.clear();
+      const notLast15 = pool.filter(n => !recentWordHistory.slice(-15).includes(n.word));
+      return shuffleArray(notLast15.length > 0 ? notLast15 : pool)[0];
+    }
+
+    function pickNextNonRepeatingStep(currentWordOverride = null) {
+      const { nodes, adj } = buildAdjacencyGraph(WORD_POOL);
+      if (nodes.length < 2) {
+        return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
+      }
+
+      // Nach spätestens 4 Schritten in derselben Wortfamilie gezielt in einen völlig anderen Bereich des Wörterbuchs springen!
+      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= 4;
+
+      let baseWord = forceClusterJump ? null : currentWordOverride;
+      if (!baseWord) {
+        const startNode = pickFreshStartNode(nodes, adj, currentWordOverride);
+        baseWord = startNode.word;
+        stepsInCurrentCluster = 0;
+      }
+
+      const recentSet = new Set(recentWordHistory);
+      const last30Set = new Set(recentWordHistory.slice(-30));
+      const lastSig = recentChangedSignatures[recentChangedSignatures.length - 1] || '';
+
+      // Alle Nachbarn des aktuellen Wortes bewerten (Anti-Schleifen-Scoring)
+      const rawNeighbors = (adj.get(baseWord) || []).filter(c => {
+        // Harte Sperre: Niemals ein Wort wählen, das in dieser Partie oder in den letzten 30 Wörtern schon vorkam!
+        return !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord);
+      });
+
+      if (rawNeighbors.length === 0) {
+        // Sackgasse ohne frische Nachbarn -> Sofortiger Sprung zu einem komplett neuen, unbenutzten Startwort!
+        const freshStart = pickFreshStartNode(nodes, adj, baseWord);
+        const freshNeighbors = (adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+        const chosenFresh = freshNeighbors.length > 0
+          ? shuffleArray(freshNeighbors)[0]
+          : shuffleArray(adj.get(freshStart.word) || [])[0];
+
+        if (chosenFresh) {
+          stepsInCurrentCluster = 1;
+          recordStepUsage(freshStart.word, chosenFresh.nextWord, chosenFresh.changedIndices);
+          return {
+            word: freshStart.word,
+            nextWord: chosenFresh.nextWord,
+            changedIndices: chosenFresh.changedIndices,
+            hint: chosenFresh.hint
+          };
+        }
+      }
+
+      // Kandidaten sortieren:
+      // - Bevorzuge Wörter, die auch über mehrere Runden (recentWordHistory) noch nicht dran waren
+      // - Bevorzuge Übergänge, die an anderen Buchstaben-Positionen ansetzen als der letzte Zug (verhindert z. B. ständig nur Position 0 zu tauschen)
+      // - Bevorzuge 2-Buchstaben-Sprünge ab und zu, um aus Reim-Clustern auszubrechen
+      const scored = shuffleArray(rawNeighbors).map(cand => {
+        let score = 0;
+        if (!recentSet.has(cand.nextWord)) score += 100;
+        const sig = cand.changedIndices.join(',');
+        if (sig !== lastSig) score += 35;
+        if (cand.changedIndices.length === 2) score += 20; // Wechselt in ein neues Wortmuster!
+        const nextDegree = (adj.get(cand.nextWord) || []).filter(n => !usedWordsSession.has(n.nextWord)).length;
+        if (nextDegree >= 2) score += 15; // Verhindert Sackgassen im nächsten Zug
+        return { cand, score };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      const chosen = scored[0].cand;
+
+      // Wenn 2 Buchstaben geändert wurden, gilt das als neuer Cluster-Einstieg
+      if (chosen.changedIndices.length === 2) {
+        stepsInCurrentCluster = 1;
+      } else {
+        stepsInCurrentCluster++;
+      }
+
+      recordStepUsage(baseWord, chosen.nextWord, chosen.changedIndices);
+
+      return {
+        word: baseWord,
+        nextWord: chosen.nextWord,
+        changedIndices: chosen.changedIndices,
+        hint: chosen.hint
+      };
+    }
+
+    function initRandomizedChainPosition() {
+      resetAntiRepeatMemory();
+      const firstStep = pickNextNonRepeatingStep(null);
+      gameState.currentStep = firstStep;
+      gameState.syncedStep = firstStep;
+      lastStartWord = firstStep.word;
+    }
+
+    function getCurrentStep() {
+      if (gameState.mode === 'online-guest' && gameState.syncedStep) {
+        return gameState.syncedStep;
+      }
+      if (!gameState.currentStep) {
+        gameState.currentStep = pickNextNonRepeatingStep(null);
+      }
+      return gameState.currentStep;
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & UI-HILFSFUNKTIONEN
+    // =========================================================================
+    const screens = ['screenMenu', 'screenLocalSetup', 'screenOnlineSetup', 'screenGame', 'screenGameOver'];
+
+    function showScreen(id) {
+      screens.forEach(s => {
+        const el = document.getElementById(s);
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+      const target = document.getElementById(id);
+      if (target) {
+        target.classList.remove('hidden');
+        if (id === 'screenGame') target.classList.add('flex');
+      }
+      const btnHome = document.getElementById('btnHome');
+      if (btnHome) {
+        if (id === 'screenMenu') btnHome.classList.add('hidden');
+        else btnHome.classList.remove('hidden');
+      }
+    }
+
+    function stopAllTimers() {
+      if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+      if (pauseInterval) { clearInterval(pauseInterval); pauseInterval = null; }
+    }
+
+    function returnToMenu() {
+      stopAllTimers();
+      cleanupOnlineSession();
+      gameState.status = 'menu';
+      gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
+      document.getElementById('turnPauseOverlay').classList.add('hidden');
+      showScreen('screenMenu');
+    }
+
+    // =========================================================================
+    // 6. LOKALES SPIEL EINRICHTEN
+    // =========================================================================
+    function renderLocalNameInputs() {
+      const count = parseInt(document.getElementById('localPlayerCount').value, 10) || 3;
+      const container = document.getElementById('localNamesContainer');
+      const existing = Array.from(container.querySelectorAll('input')).map(inp => inp.value);
+      container.innerHTML = '';
+
+      for (let i = 0; i < count; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 14;
+        input.placeholder = `Spieler ${i + 1}`;
+        input.value = existing[i] || `Spieler ${i + 1}`;
+        input.className = 'w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400';
+        container.appendChild(input);
+      }
+    }
+
+    function startLocalGame() {
+      ensureAudio();
+      const inputs = Array.from(document.getElementById('localNamesContainer').querySelectorAll('input'));
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('localStartPoints').value, 10) || 30));
+
+      const players = inputs.map((inp, idx) => ({
+        id: 'local-' + idx,
+        name: inp.value.trim() || `Spieler ${idx + 1}`,
+        score: startPts
+      }));
+
+      gameState.mode = 'local';
+      gameState.status = 'playing';
+      gameState.players = players;
+      gameState.activeIndex = 0;
+      gameState.currentInput = {};
+      gameState.startPoints = startPts;
+      gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
+      gameState.solvedWordsCount = 0;
+
+      initRandomizedChainPosition();
+      showScreen('screenGame');
+      renderGame(true);
+      startClockTimer();
+    }
+
+    // =========================================================================
+    // 7. ONLINE-RAUM (SUPABASE REALTIME: BROADCAST + PRESENCE)
+    // =========================================================================
+    function getPersistentClientId() {
+      try {
+        let saved = localStorage.getItem('lv_client_id');
+        if (saved && saved.startsWith('p-')) return saved;
+        const fresh = (window.crypto && crypto.randomUUID)
+          ? 'p-' + crypto.randomUUID()
+          : 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('lv_client_id', fresh);
+        return fresh;
+      } catch (e) {
+        return 'p-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function getSupabaseCredentials() {
+      const savedUrl = (localStorage.getItem('lv_sb_url') || '').trim();
+      const savedKey = (localStorage.getItem('lv_sb_key') || '').trim();
+      const url = DEFAULT_SUPABASE_URL.trim() || savedUrl;
+      const key = DEFAULT_SUPABASE_ANON_KEY.trim() || savedKey;
+      return { url, key };
+    }
+
+    function refreshSupabaseConfigUI() {
+      const { url, key } = getSupabaseCredentials();
+      const urlInp = document.getElementById('sbUrlInput');
+      const keyInp = document.getElementById('sbKeyInput');
+      const badge = document.getElementById('sbConfigBadge');
+      const details = document.getElementById('supabaseConfigDetails');
+      if (urlInp && !urlInp.value) urlInp.value = url;
+      if (keyInp && !keyInp.value) keyInp.value = key;
+      if (url && key) {
+        if (badge) {
+          badge.textContent = 'Bereit ✓';
+          badge.className = 'text-emerald-400';
+        }
+        if (details) details.open = false;
+      } else {
+        if (badge) {
+          badge.textContent = 'Bitte einmal eintragen';
+          badge.className = 'text-amber-400';
+        }
+        if (details) details.open = true;
+      }
+    }
+
+    function initSupabaseClient() {
+      if (typeof window.supabase === 'undefined' || !window.supabase.createClient) {
+        setOnlineStatus('Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen.', true);
+        return null;
+      }
+      const { url, key } = getSupabaseCredentials();
+      if (!url || !key) {
+        const details = document.getElementById('supabaseConfigDetails');
+        if (details) details.open = true;
+        setOnlineStatus('Bitte zuerst oben deine Supabase Project URL und den Key eintragen.', false);
+        return null;
+      }
+      try {
+        supabaseClient = window.supabase.createClient(url, key, {
+          realtime: {
+            params: {
+              eventsPerSecond: 20
+            }
+          }
+        });
+        return supabaseClient;
+      } catch (err) {
+        setOnlineStatus('Ungültige Supabase-Zugangsdaten: ' + err.message, true);
+        return null;
+      }
+    }
+
+    function cleanupOnlineSession() {
+      if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+      if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+      if (hostHeartbeatInterval) { clearInterval(hostHeartbeatInterval); hostHeartbeatInterval = null; }
+      if (roomChannel && supabaseClient) {
+        try {
+          roomChannel.untrack();
+          supabaseClient.removeChannel(roomChannel);
+        } catch (e) {}
+      }
+      roomChannel = null;
+    }
+
+    function setOnlineStatus(msg, showRetry = false) {
+      const box = document.getElementById('onlineStatusBox');
+      const txt = document.getElementById('onlineStatusText');
+      const retry = document.getElementById('btnOnlineRetry');
+      box.classList.remove('hidden');
+      txt.textContent = msg;
+      if (showRetry) retry.classList.remove('hidden');
+      else retry.classList.add('hidden');
+    }
+
+    function sendGuestEvent(eventName, payload) {
+      if (!roomChannel) return;
+      roomChannel.send({
+        type: 'broadcast',
+        event: eventName,
+        payload: { ...payload, id: myPeerId }
+      }).catch(() => {});
+    }
+
+    function createOnlineRoom() {
+      ensureAudio();
+      cleanupOnlineSession();
+
+      const client = initSupabaseClient();
+      if (!client) return;
+
+      const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
+      const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 30));
+
+      roomCode = generateRoomCode();
+      myPeerId = getPersistentClientId();
+      gameState.mode = 'online-host';
+      gameState.status = 'menu';
+      gameState.startPoints = startPts;
+      gameState.players = [{ id: myPeerId, name: hostName, score: startPts }];
+
+      document.getElementById('onlineChoicePanel').classList.add('hidden');
+      document.getElementById('onlineLobbyPanel').classList.add('hidden');
+      setOnlineStatus(`Erstelle Raum ${roomCode} über Supabase Realtime...`, false);
+
+      connectTimeout = setTimeout(() => {
+        setOnlineStatus('Zeitüberschreitung beim Verbinden mit Supabase. Prüfe URL/Key und Internetverbindung.', true);
+      }, 12000);
+
+      roomChannel = client.channel(`lv-room-${roomCode}`, {
+        config: {
+          broadcast: { self: false, ack: false },
+          presence: { key: myPeerId }
+        }
+      });
+
+      roomChannel
+        .on('broadcast', { event: 'join' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'join', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'key' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'key', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'skip' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'skip', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'readyNow' }, ({ payload }) => {
+          handleHostReceivedData({ type: 'readyNow', ...(payload || {}) });
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const state = roomChannel.presenceState();
+          Object.entries(state).forEach(([peerKey, metas]) => {
+            if (!Array.isArray(metas) || metas.length === 0) return;
+            const meta = metas[metas.length - 1];
+            if (meta && meta.role === 'guest' && gameState.status === 'menu' && gameState.players.length < 6) {
+              if (!gameState.players.some(p => p.id === peerKey)) {
+                gameState.players.push({
+                  id: peerKey,
+                  name: (meta.name || 'Spieler').slice(0, 14),
+                  score: gameState.startPoints
+                });
+              }
+            }
+          });
+          if (gameState.status === 'menu') {
+            updateLobbyUI();
+            broadcastLobby();
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            clearTimeout(connectTimeout);
+            await roomChannel.track({
+              role: 'host',
+              name: hostName,
+              joinedAt: Date.now()
+            });
+
+            document.getElementById('onlineStatusBox').classList.add('hidden');
+            document.getElementById('onlineLobbyPanel').classList.remove('hidden');
+            document.getElementById('lobbyRoomCode').textContent = roomCode;
+            document.getElementById('btnStartOnlineGame').classList.remove('hidden');
+            document.getElementById('guestWaitHint').classList.add('hidden');
+            updateLobbyUI();
+
+            hostHeartbeatInterval = setInterval(() => {
+              if (gameState.status === 'menu') {
+                broadcastLobby();
+              } else if (gameState.status === 'playing' || gameState.status === 'gameover') {
+                broadcastState(null, false, false);
+              }
+            }, 1500);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            clearTimeout(connectTimeout);
+            setOnlineStatus(`Verbindungsfehler (${status}). Bitte Zugangsdaten & Netz prüfen.`, true);
+          }
+        });
+    }
+
+    function joinOnlineRoom() {
+      ensureAudio();
+      cleanupOnlineSession();
+
+      const client = initSupabaseClient();
+      if (!client) return;
+
+      const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
+      const code = document.getElementById('onlineJoinCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+      if (code.length !== 4) {
+        alert('Bitte gib einen 4-stelligen Raum-Code ein.');
+        return;
+      }
+
+      roomCode = code;
+      myPeerId = getPersistentClientId();
+      gameState.mode = 'online-guest';
+      gameState.status = 'menu';
+
+      document.getElementById('onlineChoicePanel').classList.add('hidden');
+      document.getElementById('onlineLobbyPanel').classList.add('hidden');
+      setOnlineStatus(`Suche Raum ${code} über Supabase Realtime...`, false);
+
+      let hostConfirmed = false;
+
+      connectTimeout = setTimeout(() => {
+        if (!hostConfirmed) {
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          setOnlineStatus(`Raum "${code}" wurde nicht gefunden oder Host antwortet nicht. Bitte Code beim Host prüfen.`, true);
+        }
+      }, 12000);
+
+      roomChannel = client.channel(`lv-room-${code}`, {
+        config: {
+          broadcast: { self: false, ack: false },
+          presence: { key: myPeerId }
+        }
+      });
+
+      roomChannel
+        .on('broadcast', { event: 'lobby' }, ({ payload }) => {
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          showGuestLobbyIfNeeded(code);
+          handleGuestReceivedData({ type: 'lobby', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'state' }, ({ payload }) => {
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          handleGuestReceivedData({ type: 'state', ...(payload || {}) });
+        })
+        .on('broadcast', { event: 'rejected' }, ({ payload }) => {
+          if (payload && payload.targetId && payload.targetId !== myPeerId) return;
+          hostConfirmed = true;
+          clearTimeout(connectTimeout);
+          if (guestJoinRetryInterval) { clearInterval(guestJoinRetryInterval); guestJoinRetryInterval = null; }
+          handleGuestReceivedData({ type: 'rejected', ...(payload || {}) });
+        })
+        .on('presence', { event: 'sync' }, () => {
+          const state = roomChannel.presenceState();
+          const hasHost = Object.values(state).some(
+            metas => Array.isArray(metas) && metas.some(m => m && m.role === 'host')
+          );
+          if (hasHost && !hostConfirmed) {
+            hostConfirmed = true;
+            clearTimeout(connectTimeout);
+            showGuestLobbyIfNeeded(code);
+            sendGuestEvent('join', { name: guestName });
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await roomChannel.track({
+              role: 'guest',
+              name: guestName,
+              joinedAt: Date.now()
+            });
+
+            sendGuestEvent('join', { name: guestName });
+            guestJoinRetryInterval = setInterval(() => {
+              if (hostConfirmed) {
+                clearInterval(guestJoinRetryInterval);
+                guestJoinRetryInterval = null;
+                return;
+              }
+              sendGuestEvent('join', { name: guestName });
+            }, 1000);
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            clearTimeout(connectTimeout);
+            if (gameState.status === 'playing') {
+              // Automatischer stiller Reconnect während eines laufenden Spiels
+              setTimeout(() => {
+                if (gameState.mode === 'online-guest' && gameState.status === 'playing' && roomCode === code) {
+                  document.getElementById('onlineJoinCode').value = code;
+                  joinOnlineRoom();
+                }
+              }, 1500);
+            } else {
+              setOnlineStatus(`Verbindungsfehler (${status}) beim Beitritt zu Raum ${code}.`, true);
+            }
+          }
+        });
+    }
+
+    function showGuestLobbyIfNeeded(code) {
+      document.getElementById('onlineStatusBox').classList.add('hidden');
+      if (gameState.status === 'menu') {
+        document.getElementById('onlineLobbyPanel').classList.remove('hidden');
+        document.getElementById('lobbyRoomCode').textContent = code;
+        document.getElementById('btnStartOnlineGame').classList.add('hidden');
+        document.getElementById('guestWaitHint').classList.remove('hidden');
+      }
+    }
+
+    function handleHostReceivedData(data) {
+      if (!data || !data.type) return;
+
+      if (data.type === 'join') {
+        const cleanName = (data.name || 'Spieler').trim().slice(0, 14);
+        // Prüfen, ob dieser Spieler bereits im Raum/Spiel ist (Reconnect per ID oder Name)
+        let existingPlayer = gameState.players.find(p => p.id === data.id);
+        if (!existingPlayer && gameState.status !== 'menu') {
+          existingPlayer = gameState.players.find(
+            p => p.id !== myPeerId && p.name.trim().toLowerCase() === cleanName.toLowerCase()
+          );
+        }
+
+        if (existingPlayer) {
+          // Alte ID auf die aktuelle Session-ID aktualisieren, damit Züge & Punkte erhalten bleiben
+          existingPlayer.id = data.id;
+          if (cleanName) existingPlayer.name = cleanName;
+          if (gameState.status === 'menu') {
+            updateLobbyUI();
+            broadcastLobby();
+          } else {
+            renderGame(false);
+            broadcastState(null, false, false);
+          }
+          return;
+        }
+
+        if (gameState.status !== 'menu' || gameState.players.length >= 6) {
+          if (roomChannel) {
+            roomChannel.send({
+              type: 'broadcast',
+              event: 'rejected',
+              payload: { targetId: data.id, reason: 'Raum voll oder Spiel läuft bereits (falls du schon dabei warst, nutze exakt denselben Spielernamen).' }
+            }).catch(() => {});
+          }
+          return;
+        }
+
+        gameState.players.push({
+          id: data.id,
+          name: cleanName || 'Spieler',
+          score: gameState.startPoints
+        });
+        updateLobbyUI();
+        broadcastLobby();
+      } else if (data.type === 'key') {
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused && !gameState.isSolvedReveal) {
+          processKeyPress(data.key);
+        }
+      } else if (data.type === 'skip') {
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (activePlayer && activePlayer.id === data.id && gameState.status === 'playing' && !gameState.isPaused && !gameState.isSolvedReveal) {
+          performSkip();
+        }
+      } else if (data.type === 'readyNow') {
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (activePlayer && activePlayer.id === data.id && gameState.isPaused) {
+          endTurnPause();
+        }
+      }
+    }
+
+    function handleGuestReceivedData(msg) {
+      if (!msg || !msg.type) return;
+
+      if (msg.type === 'rejected') {
+        alert(msg.reason || 'Beitritt nicht möglich.');
+        returnToMenu();
+      } else if (msg.type === 'lobby') {
+        if (Array.isArray(msg.players)) {
+          gameState.players = msg.players;
+          updateLobbyUI();
+        }
+      } else if (msg.type === 'state') {
+        const prevStatus = gameState.status;
+        const nextState = msg.state || {};
+        if (Array.isArray(nextState.players)) {
+          gameState.players = nextState.players;
+        }
+        Object.assign(gameState, nextState);
+
+        if (msg.sound) playSound(msg.sound);
+
+        if (gameState.status === 'playing') {
+          if (prevStatus !== 'playing') {
+            document.getElementById('onlineLobbyPanel').classList.add('hidden');
+            showScreen('screenGame');
+          }
+          renderGame(Boolean(msg.flip));
+          if (msg.shake) triggerShake();
+          syncGuestPauseOverlay();
+        } else if (gameState.status === 'gameover') {
+          document.getElementById('turnPauseOverlay').classList.add('hidden');
+          showScreen('screenGameOver');
+          renderGameOver();
+        }
+      }
+    }
+
+    function broadcastLobby() {
+      if (gameState.mode !== 'online-host' || !roomChannel) return;
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'lobby',
+        payload: {
+          players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score }))
+        }
+      }).catch(() => {});
+    }
+
+    function broadcastState(sound = null, flip = false, shake = false) {
+      if (gameState.mode !== 'online-host' || !roomChannel) return;
+      const currentStep = (gameState.status === 'playing') ? getCurrentStep() : null;
+      roomChannel.send({
+        type: 'broadcast',
+        event: 'state',
+        payload: {
+          sound,
+          flip,
+          shake,
+          state: {
+            status: gameState.status,
+            players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
+            activeIndex: gameState.activeIndex,
+            chainOrder: gameState.chainOrder,
+            chainOrderPos: gameState.chainOrderPos,
+            stepIndex: gameState.stepIndex,
+            syncedStep: currentStep,
+            currentInput: { ...(gameState.currentInput || {}) },
+            isSolvedReveal: Boolean(gameState.isSolvedReveal),
+            isPaused: Boolean(gameState.isPaused),
+            pauseSecondsLeft: gameState.pauseSecondsLeft,
+            loserName: gameState.loserName,
+            solvedWordsCount: gameState.solvedWordsCount || 0
+          }
+        }
+      }).catch(() => {});
+    }
+
+    function updateLobbyUI() {
+      document.getElementById('lobbyPlayerCount').textContent = gameState.players.length;
+      const list = document.getElementById('lobbyPlayerList');
+      list.innerHTML = '';
+      gameState.players.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm font-bold';
+        li.innerHTML = `<span>${idx === 0 ? '👑 ' : '👤 '}${escapeHtml(p.name)}</span><span class="text-xs text-amber-400">${p.score} Pkt.</span>`;
+        list.appendChild(li);
+      });
+    }
+
+    function startOnlineGame() {
+      if (gameState.players.length < 2) {
+        alert('Es werden mindestens 2 Spieler im Raum benötigt.');
+        return;
+      }
+      gameState.players.forEach(p => p.score = gameState.startPoints);
+      gameState.status = 'playing';
+      gameState.activeIndex = 0;
+      gameState.currentInput = {};
+      gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
+      gameState.solvedWordsCount = 0;
+
+      initRandomizedChainPosition();
+      showScreen('screenGame');
+      renderGame(true);
+      broadcastState(null, true, false);
+      startClockTimer();
+    }
+
+    // =========================================================================
+    // 8. SPIELABLAUF, TIMER, PAUSE & EINGABE-LOGIK
+    // =========================================================================
+    function isMyTurn() {
+      if (gameState.status !== 'playing' || gameState.isPaused || gameState.isSolvedReveal) return false;
+      if (gameState.mode === 'local') return true;
+      const active = gameState.players[gameState.activeIndex];
+      return active && active.id === myPeerId;
+    }
+
+    function startClockTimer() {
+      stopAllTimers();
+      clockInterval = setInterval(() => {
+        if (gameState.status !== 'playing' || gameState.isPaused || gameState.isSolvedReveal) return;
+        if (gameState.mode === 'online-guest') return;
+
+        const activePlayer = gameState.players[gameState.activeIndex];
+        if (!activePlayer) return;
+
+        activePlayer.score = Math.max(0, activePlayer.score - 1);
+
+        if (activePlayer.score <= 0) {
+          activePlayer.score = 0;
+          gameState.status = 'gameover';
+          gameState.loserName = activePlayer.name;
+          stopAllTimers();
+          playSound('buzzer');
+          broadcastState('buzzer', false, false);
+          showScreen('screenGameOver');
+          renderGameOver();
+          return;
+        }
+
+        const tickSound = activePlayer.score <= 10 ? 'tickUrgent' : 'tick';
+        playSound(tickSound);
+        renderScoreboard();
+        broadcastState(tickSound, false, false);
+      }, 1000);
+    }
+
+    function startTurnPause() {
+      stopAllTimers();
+      gameState.isPaused = true;
+      gameState.pauseSecondsLeft = 5;
+
+      const nextPlayer = gameState.players[gameState.activeIndex];
+      document.getElementById('pauseNextPlayerName').textContent = nextPlayer ? nextPlayer.name : '---';
+      document.getElementById('pauseCountdownCircle').textContent = '5';
+      document.getElementById('pauseCountdownLabel').textContent = 'Startet in 5s...';
+      document.getElementById('turnPauseOverlay').classList.remove('hidden');
+
+      updatePauseButtonVisibility();
+      broadcastState('pling', true, false);
+
+      pauseInterval = setInterval(() => {
+        gameState.pauseSecondsLeft--;
+        if (gameState.pauseSecondsLeft <= 0) {
+          endTurnPause();
+        } else {
+          document.getElementById('pauseCountdownCircle').textContent = String(gameState.pauseSecondsLeft);
+          document.getElementById('pauseCountdownLabel').textContent = `Startet in ${gameState.pauseSecondsLeft}s...`;
+          broadcastState(null, false, false);
+        }
+      }, 1000);
+    }
+
+    function syncGuestPauseOverlay() {
+      const overlay = document.getElementById('turnPauseOverlay');
+      if (gameState.isPaused) {
+        const nextPlayer = gameState.players[gameState.activeIndex];
+        document.getElementById('pauseNextPlayerName').textContent = nextPlayer ? nextPlayer.name : '---';
+        document.getElementById('pauseCountdownCircle').textContent = String(gameState.pauseSecondsLeft);
+        document.getElementById('pauseCountdownLabel').textContent = `Startet in ${gameState.pauseSecondsLeft}s...`;
+        overlay.classList.remove('hidden');
+        updatePauseButtonVisibility();
+      } else {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function updatePauseButtonVisibility() {
+      const btn = document.getElementById('btnReadyNow');
+      if (gameState.mode === 'local') {
+        btn.classList.remove('hidden');
+      } else {
+        const active = gameState.players[gameState.activeIndex];
+        if (active && active.id === myPeerId) btn.classList.remove('hidden');
+        else btn.classList.add('hidden');
+      }
+    }
+
+    function handleReadyNowClick() {
+      if (!gameState.isPaused) return;
+      if (gameState.mode === 'online-guest') {
+        sendGuestEvent('readyNow', {});
+        return;
+      }
+      endTurnPause();
+    }
+
+    function endTurnPause() {
+      if (pauseInterval) { clearInterval(pauseInterval); pauseInterval = null; }
+      gameState.isPaused = false;
+      gameState.isSolvedReveal = false;
+      document.getElementById('turnPauseOverlay').classList.add('hidden');
+      renderGame(false);
+      broadcastState(null, false, false);
+      startClockTimer();
+    }
+
+    function advanceToNextWord(switchPlayer = true) {
+      gameState.currentInput = {};
+      const prevStep = getCurrentStep();
+      const nextStep = pickNextNonRepeatingStep(prevStep ? prevStep.nextWord : null);
+      gameState.currentStep = nextStep;
+      gameState.syncedStep = nextStep;
+
+      if (switchPlayer && gameState.players.length > 1) {
+        gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
+        renderGame(true);
+        startTurnPause();
+      } else {
+        renderGame(true);
+        broadcastState(switchPlayer ? 'pling' : 'wrong', true, false);
+      }
+    }
+
+    function handleKeyInput(key) {
+      if (!isMyTurn()) return;
+      ensureAudio();
+
+      if (gameState.mode === 'online-guest') {
+        sendGuestEvent('key', { key });
+        return;
+      }
+      processKeyPress(key);
+    }
+
+    function processKeyPress(key) {
+      const step = getCurrentStep();
+      if (!step || !Array.isArray(step.changedIndices) || step.changedIndices.length === 0) return;
+      const targets = step.changedIndices;
+      const inputMap = { ...(gameState.currentInput || {}) };
+
+      if (key === 'BACKSPACE') {
+        for (let i = targets.length - 1; i >= 0; i--) {
+          const idx = targets[i];
+          if (inputMap[idx] !== undefined && inputMap[idx] !== '') {
+            delete inputMap[idx];
+            break;
+          }
+        }
+        gameState.currentInput = inputMap;
+        renderGame(false);
+        broadcastState(null, false, false);
+        return;
+      }
+
+      let placed = false;
+      for (let i = 0; i < targets.length; i++) {
+        const idx = targets[i];
+        if (!inputMap[idx]) {
+          inputMap[idx] = key;
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) return;
+
+      gameState.currentInput = inputMap;
+      renderGame(false);
+      broadcastState(null, false, false);
+
+      const allFilled = targets.every(idx => Boolean(gameState.currentInput[idx]));
+      if (allFilled) {
+        const candidateChars = [...step.word];
+        targets.forEach(idx => {
+          candidateChars[idx] = gameState.currentInput[idx];
+        });
+        const candidateWord = candidateChars.join('');
+
+        if (candidateWord === step.nextWord) {
+          playSound('pling');
+          gameState.isSolvedReveal = true;
+          gameState.solvedWordsCount = (gameState.solvedWordsCount || 0) + 1;
+          renderGame(false);
+          broadcastState('pling', false, false);
+          setTimeout(() => {
+            if (gameState.status !== 'playing') return;
+            gameState.isSolvedReveal = false;
+            advanceToNextWord(true);
+          }, 1150);
+        } else {
+          playSound('wrong');
+          triggerShake();
+          broadcastState('wrong', false, true);
+          setTimeout(() => {
+            gameState.currentInput = {};
+            renderGame(false);
+            broadcastState(null, false, false);
+          }, 360);
+        }
+      }
+    }
+
+    function handleSkipClick() {
+      if (!isMyTurn()) return;
+      ensureAudio();
+
+      if (gameState.mode === 'online-guest') {
+        sendGuestEvent('skip', {});
+        return;
+      }
+      performSkip();
+    }
+
+    function performSkip() {
+      const activePlayer = gameState.players[gameState.activeIndex];
+      if (!activePlayer) return;
+
+      activePlayer.score = Math.max(0, activePlayer.score - 5);
+      if (activePlayer.score <= 0) {
+        activePlayer.score = 0;
+        gameState.status = 'gameover';
+        gameState.loserName = activePlayer.name;
+        stopAllTimers();
+        playSound('buzzer');
+        broadcastState('buzzer', false, false);
+        showScreen('screenGameOver');
+        renderGameOver();
+        return;
+      }
+
+      playSound('wrong');
+      advanceToNextWord(false);
+    }
+
+    // =========================================================================
+    // 9. SPIELFELD-RENDERING
+    // =========================================================================
+    function renderScoreboard() {
+      const sb = document.getElementById('scoreboard');
+      sb.innerHTML = '';
+      gameState.players.forEach((p, idx) => {
+        const isActive = idx === gameState.activeIndex;
+        const isLow = p.score <= 15;
+        const card = document.createElement('div');
+        card.className = `px-3 py-2 rounded-xl border transition flex items-center justify-between ${
+          isActive
+            ? 'bg-amber-500/20 border-amber-400 shadow-lg shadow-amber-500/15 scale-[1.02]'
+            : 'bg-slate-900/80 border-slate-800 opacity-75'
+        }`;
+        card.innerHTML = `
+          <span class="text-xs sm:text-sm font-extrabold truncate pr-2 ${isActive ? 'text-white' : 'text-slate-300'}">
+            ${isActive ? '▶ ' : ''}${escapeHtml(p.name)}
+          </span>
+          <span class="text-sm sm:text-base font-black tabular-nums ${
+            isLow ? 'text-rose-400 animate-pulse' : isActive ? 'text-amber-300' : 'text-cyan-400'
+          }">
+            ${p.score}
+          </span>
+        `;
+        sb.appendChild(card);
+      });
+    }
+
+    function renderGame(withFlip = false) {
+      renderScoreboard();
+
+      const step = getCurrentStep();
+      const wordChars = [...step.word];
+      const targets = new Set(step.changedIndices);
+      const activePlayer = gameState.players[gameState.activeIndex];
+      const canAct = isMyTurn();
+
+      const banner = document.getElementById('turnBanner');
+      if (gameState.isSolvedReveal) {
+        banner.textContent = `✓ Richtig! ${step.nextWord}`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-500/25 text-emerald-300 border border-emerald-400';
+      } else if (gameState.mode === 'local') {
+        banner.textContent = `${activePlayer ? activePlayer.name : ''} ist dran!`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else if (canAct) {
+        banner.textContent = 'Du bist dran!';
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500/25 text-amber-300 border border-amber-400';
+      } else {
+        banner.textContent = `Warte auf ${activePlayer ? activePlayer.name : 'Mitspieler'}...`;
+        banner.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-slate-800 text-slate-400 border border-slate-700';
+      }
+
+      const row = document.getElementById('wordTilesRow');
+      row.innerHTML = '';
+      for (let i = 0; i < 5; i++) {
+        const isTarget = targets.has(i);
+        const typedChar = gameState.currentInput[i];
+        const tile = document.createElement('div');
+
+        let tileClass = 'tile-fixed text-white';
+        let displayChar = wordChars[i];
+        let charOpacityClass = '';
+
+        if (gameState.isSolvedReveal) {
+          displayChar = isTarget && typedChar ? typedChar : wordChars[i];
+          tileClass = isTarget ? 'tile-solved animate-success' : 'tile-fixed border-emerald-400/70 text-emerald-100';
+        } else if (isTarget) {
+          if (typedChar) {
+            tileClass = 'tile-target-filled';
+            displayChar = typedChar;
+          } else {
+            tileClass = 'tile-target';
+            displayChar = wordChars[i];
+            charOpacityClass = 'opacity-55';
+          }
+        }
+
+        tile.className = `w-14 h-16 sm:w-16 sm:h-20 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black transition-all ${tileClass} ${withFlip ? 'animate-flip' : ''}`;
+        tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span>`;
+        row.appendChild(tile);
+      }
+
+      document.getElementById('hintText').textContent = step.hint;
+
+      const btnSkip = document.getElementById('btnSkip');
+      btnSkip.disabled = !canAct;
+      btnSkip.style.opacity = canAct ? '1' : '0.4';
+
+      document.querySelectorAll('#keyboardContainer button').forEach(btn => {
+        btn.disabled = !canAct;
+      });
+    }
+
+    function triggerShake() {
+      const row = document.getElementById('wordTilesRow');
+      row.classList.remove('animate-shake');
+      void row.offsetWidth;
+      row.classList.add('animate-shake');
+    }
+
+    function renderGameOver() {
+      const list = document.getElementById('rankingList');
+      list.innerHTML = '';
+
+      if (gameState.players.length === 1) {
+        const soloPlayer = gameState.players[0];
+        const solved = Number(gameState.solvedWordsCount || 0);
+        const wordLabel = solved === 1 ? '1 Wort' : `${solved} Wörter`;
+
+        document.getElementById('loserAnnouncement').textContent =
+          `Die Zeit ist abgelaufen – ${wordLabel} gelöst!`;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-4 py-3 rounded-2xl border bg-amber-500/20 border-amber-400 text-white';
+        row.innerHTML = `
+          <span class="font-extrabold text-sm sm:text-base">🏅 ${escapeHtml(soloPlayer.name)}</span>
+          <span class="font-black text-base sm:text-lg tabular-nums text-amber-300">${wordLabel}</span>
+        `;
+        list.appendChild(row);
+        return;
+      }
+
+      document.getElementById('loserAnnouncement').textContent =
+        `${gameState.loserName} hat 0 Punkte erreicht!`;
+
+      const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
+
+      sorted.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-4 py-3 rounded-2xl border ${
+          idx === 0
+            ? 'bg-amber-500/20 border-amber-400 text-white'
+            : p.score === 0
+            ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+            : 'bg-slate-900 border-slate-800 text-slate-200'
+        }`;
+        row.innerHTML = `
+          <span class="font-extrabold text-sm sm:text-base">${medal} ${escapeHtml(p.name)}</span>
+          <span class="font-black text-base sm:text-lg tabular-nums ${idx === 0 ? 'text-amber-300' : ''}">${p.score} Pkt.</span>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 10. QWERTZ-BILDSCHIRMTASTATUR
+    // =========================================================================
+    function buildKeyboard() {
+      const rows = [
+        ['Q', 'W', 'E', 'R', 'T', 'Z', 'U', 'I', 'O', 'P', 'Ü'],
+        ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ö', 'Ä'],
+        ['Y', 'X', 'C', 'V', 'B', 'N', 'M', 'BACKSPACE']
+      ];
+
+      const container = document.getElementById('keyboardContainer');
+      container.innerHTML = '';
+
+      rows.forEach(rowKeys => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5';
+
+        rowKeys.forEach(k => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          if (k === 'BACKSPACE') {
+            btn.className = 'key-btn px-3 sm:px-4 h-11 sm:h-12 rounded-xl font-black text-sm sm:text-base text-rose-300 flex items-center justify-center';
+            btn.textContent = '⌫';
+          } else {
+            btn.className = 'key-btn flex-1 max-w-[44px] h-11 sm:h-12 rounded-xl font-extrabold text-base sm:text-lg text-white flex items-center justify-center';
+            btn.textContent = k;
+          }
+          btn.addEventListener('click', () => handleKeyInput(k));
+          rowDiv.appendChild(btn);
+        });
+
+        container.appendChild(rowDiv);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 11. EVENT-LISTENER INITIALISIERUNG
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      buildKeyboard();
+      renderLocalNameInputs();
+      updatePoolStatusBadge();
+      loadWordPoolFromJson();
+      refreshSupabaseConfigUI();
+
+      document.getElementById('btnMute').addEventListener('click', () => {
+        isMuted = !isMuted;
+        document.getElementById('btnMute').textContent = isMuted ? '🔇' : '🔊';
+      });
+
+      document.getElementById('btnHome').addEventListener('click', () => {
+        returnToMenu();
+      });
+
+      document.getElementById('btnInstall').addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        document.getElementById('btnInstall').classList.add('hidden');
+      });
+
+      document.getElementById('btnModeLocal').addEventListener('click', () => {
+        ensureAudio();
+        showScreen('screenLocalSetup');
+      });
+
+      document.getElementById('btnSaveSbConfig').addEventListener('click', () => {
+        const u = document.getElementById('sbUrlInput').value.trim();
+        const k = document.getElementById('sbKeyInput').value.trim();
+        if (!u || !k) {
+          alert('Bitte sowohl Project URL als auch Key eingeben.');
+          return;
+        }
+        localStorage.setItem('lv_sb_url', u);
+        localStorage.setItem('lv_sb_key', k);
+        refreshSupabaseConfigUI();
+      });
+
+      document.getElementById('btnModeOnline').addEventListener('click', () => {
+        ensureAudio();
+        refreshSupabaseConfigUI();
+        document.getElementById('onlineChoicePanel').classList.remove('hidden');
+        document.getElementById('onlineStatusBox').classList.add('hidden');
+        document.getElementById('onlineLobbyPanel').classList.add('hidden');
+        showScreen('screenOnlineSetup');
+      });
+
+      document.getElementById('btnBackFromLocal').addEventListener('click', () => showScreen('screenMenu'));
+      document.getElementById('localPlayerCount').addEventListener('change', renderLocalNameInputs);
+      document.getElementById('btnStartLocalGame').addEventListener('click', startLocalGame);
+
+      document.getElementById('btnBackFromOnline').addEventListener('click', returnToMenu);
+      document.getElementById('btnCreateRoom').addEventListener('click', createOnlineRoom);
+      document.getElementById('btnJoinRoom').addEventListener('click', joinOnlineRoom);
+      document.getElementById('btnOnlineRetry').addEventListener('click', () => {
+        cleanupOnlineSession();
+        document.getElementById('onlineStatusBox').classList.add('hidden');
+        document.getElementById('onlineChoicePanel').classList.remove('hidden');
+      });
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        navigator.clipboard?.writeText(roomCode);
+        const btn = document.getElementById('btnCopyCode');
+        btn.textContent = 'Kopiert!';
+        setTimeout(() => (btn.textContent = 'Kopieren'), 1500);
+      });
+      document.getElementById('btnStartOnlineGame').addEventListener('click', startOnlineGame);
+
+      document.getElementById('btnSkip').addEventListener('click', handleSkipClick);
+      document.getElementById('btnReadyNow').addEventListener('click', handleReadyNowClick);
+
+      window.addEventListener('keydown', (e) => {
+        if (gameState.status !== 'playing' || gameState.isPaused) return;
+        const k = e.key.toUpperCase();
+        if (k === 'BACKSPACE') {
+          e.preventDefault();
+          handleKeyInput('BACKSPACE');
+        } else if (/^[A-ZÄÖÜ]$/.test(k)) {
+          handleKeyInput(k);
+        }
+      });
+
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        if (gameState.mode === 'local') {
+          startLocalGame();
+        } else if (gameState.mode === 'online-host') {
+          startOnlineGame();
+        } else {
+          alert('Der Host kann eine neue Runde starten.');
+        }
+      });
+
+      document.getElementById('btnGameOverMenu').addEventListener('click', returnToMenu);
+
+      // Mobile-Schutz: Wenn Handy-Display entsperrt oder Tab wieder aktiv wird, sofort neu verbinden/synchronisieren
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (!roomCode) return;
+
+        if (gameState.mode === 'online-guest') {
+          const guestName = document.getElementById('onlinePlayerName').value.trim() || 'Spieler';
+          if (!roomChannel || roomChannel.state !== 'joined') {
+            document.getElementById('onlineJoinCode').value = roomCode;
+            joinOnlineRoom();
+          } else {
+            sendGuestEvent('join', { name: guestName });
+          }
+        } else if (gameState.mode === 'online-host') {
+          if (gameState.status === 'menu') {
+            broadcastLobby();
+          } else if (gameState.status === 'playing' || gameState.status === 'gameover') {
+            broadcastState(null, false, false);
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
