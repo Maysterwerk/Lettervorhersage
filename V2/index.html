@@ -790,6 +790,24 @@
       return chars.slice(1, 4).join('') + '|' + chars.slice(2).join('');
     }
 
+    function getInsertIndex(wShort, wLong) {
+      const a = [...wShort];
+      const b = [...wLong];
+      if (b.length !== a.length + 1) return null;
+      for (let i = 0; i < b.length; i++) {
+        let match = true;
+        for (let j = 0; j < a.length; j++) {
+          const bIdx = j < i ? j : j + 1;
+          if (a[j] !== b[bIdx]) {
+            match = false;
+            break;
+          }
+        }
+        if (match) return i;
+      }
+      return null;
+    }
+
     function buildMultiLengthGraphs(pool) {
       if (cachedGraphs && cachedGraphPoolSize === pool.length) {
         return cachedGraphs;
@@ -809,7 +827,13 @@
       for (const len of [4, 5, 6]) {
         const nodes = Array.from(byLen[len].values());
         const adj = new Map();
-        nodes.forEach(n => adj.set(n.word, []));
+        const insertAdj = new Map(); // len -> len + 1
+        const deleteAdj = new Map(); // len -> len - 1
+        nodes.forEach(n => {
+          adj.set(n.word, []);
+          insertAdj.set(n.word, []);
+          deleteAdj.set(n.word, []);
+        });
 
         for (let i = 0; i < nodes.length; i++) {
           for (let j = 0; j < nodes.length; j++) {
@@ -818,13 +842,42 @@
             if (diffs) {
               adj.get(nodes[i].word).push({
                 nextWord: nodes[j].word,
+                transitionType: 'replace',
                 changedIndices: diffs,
                 hint: nodes[j].hint
               });
             }
           }
         }
-        graphs[len] = { nodes, adj };
+        graphs[len] = { nodes, adj, insertAdj, deleteAdj };
+      }
+
+      // Echte +1 / -1 Buchstaben-Brücken zwischen benachbarten Wortlängen (4<->5 und 5<->6)
+      for (const shortLen of [4, 5]) {
+        const longLen = shortLen + 1;
+        const shortNodes = graphs[shortLen].nodes;
+        const longNodes = graphs[longLen].nodes;
+        for (const sNode of shortNodes) {
+          for (const lNode of longNodes) {
+            const insIdx = getInsertIndex(sNode.word, lNode.word);
+            if (insIdx !== null) {
+              graphs[shortLen].insertAdj.get(sNode.word).push({
+                nextWord: lNode.word,
+                transitionType: 'insert',
+                insertIndex: insIdx,
+                changedIndices: [insIdx],
+                hint: lNode.hint
+              });
+              graphs[longLen].deleteAdj.get(lNode.word).push({
+                nextWord: sNode.word,
+                transitionType: 'delete',
+                deleteIndex: insIdx,
+                changedIndices: [insIdx],
+                hint: sNode.hint
+              });
+            }
+          }
+        }
       }
 
       cachedGraphs = graphs;
@@ -908,22 +961,71 @@
     function pickNextNonRepeatingStep(currentWordOverride = null) {
       const graphs = buildMultiLengthGraphs(WORD_POOL);
       const mode = gameState.lengthMode || 'mix';
+      const last30Set = new Set(recentWordHistory.slice(-30));
+      const recentSet = new Set(recentWordHistory);
+
+      // 1. Im Mix-Modus: Wenn wir schon 2+ Schritte in der aktuellen Länge gemacht haben,
+      // versuche direkt vom aktuellen Wort aus eine ECHTE +1 oder -1 Buchstaben-Brücke!
+      if (mode === 'mix' && currentWordOverride && stepsInCurrentCluster >= 2) {
+        const curLen = [...currentWordOverride].length;
+        const curGraph = graphs[curLen];
+        if (curGraph) {
+          const bridgePool = [];
+          const insCandidates = (curGraph.insertAdj.get(currentWordOverride) || [])
+            .filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+          const delCandidates = (curGraph.deleteAdj.get(currentWordOverride) || [])
+            .filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+
+          // Bevorzuge abwechselnd +1 und -1 Richtung, falls beides möglich ist
+          if (currentLengthDirection > 0 && insCandidates.length > 0) {
+            bridgePool.push(...insCandidates);
+          } else if (currentLengthDirection < 0 && delCandidates.length > 0) {
+            bridgePool.push(...delCandidates);
+          } else {
+            bridgePool.push(...insCandidates, ...delCandidates);
+          }
+
+          if (bridgePool.length > 0) {
+            // Bevorzuge Brücken, nach denen es in der neuen Länge auch weitergeht
+            const scoredBridges = shuffleArray(bridgePool).map(cand => {
+              const targetLen = [...cand.nextWord].length;
+              const nextGraph = graphs[targetLen];
+              const onward = nextGraph
+                ? (nextGraph.adj.get(cand.nextWord) || []).filter(n => !usedWordsSession.has(n.nextWord)).length
+                : 0;
+              return { cand, score: (onward >= 1 ? 50 : 0) + (!recentSet.has(cand.nextWord) ? 30 : 0) };
+            });
+            scoredBridges.sort((a, b) => b.score - a.score);
+            const bridge = scoredBridges[0].cand;
+
+            currentLengthDirection = bridge.transitionType === 'insert' ? -1 : 1;
+            stepsInCurrentCluster = 0;
+            recordStepUsage(currentWordOverride, bridge.nextWord, bridge.changedIndices);
+
+            return {
+              word: currentWordOverride,
+              nextWord: bridge.nextWord,
+              transitionType: bridge.transitionType,
+              insertIndex: bridge.insertIndex,
+              deleteIndex: bridge.deleteIndex,
+              changedIndices: bridge.changedIndices,
+              hint: bridge.hint
+            };
+          }
+        }
+      }
+
+      // 2. Regulärer Schritt innerhalb der aktuellen Wortlänge (1–2 Buchstaben ersetzen)
       const prevLen = currentWordOverride ? [...currentWordOverride].length : null;
-
-      // Nach 2 Schritten im Mix-Modus (bzw. 4 bei fester Länge) auf eine neue Wortlänge / neues Cluster wechseln
-      const switchThreshold = mode === 'mix' ? 2 : 4;
-      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= switchThreshold;
-      const targetLen = (!currentWordOverride || forceClusterJump)
-        ? getNextSmoothLength(prevLen, mode, graphs)
-        : prevLen;
-
+      const targetLen = prevLen || getNextSmoothLength(null, mode, graphs);
       const graphForLen = graphs[targetLen] || graphs[5] || graphs[4] || graphs[6];
+
       if (!graphForLen || graphForLen.nodes.length < 2) {
-        return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
+        return { word: 'STERN', nextWord: 'STEIN', transitionType: 'replace', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
       }
 
       const { nodes, adj } = graphForLen;
-      let baseWord = (!forceClusterJump && currentWordOverride && [...currentWordOverride].length === targetLen)
+      let baseWord = (currentWordOverride && [...currentWordOverride].length === targetLen)
         ? currentWordOverride
         : null;
 
@@ -933,22 +1035,42 @@
         stepsInCurrentCluster = 0;
       }
 
-      const recentSet = new Set(recentWordHistory);
-      const last30Set = new Set(recentWordHistory.slice(-30));
       const lastSig = recentChangedSignatures[recentChangedSignatures.length - 1] || '';
 
+      // Wenn wir im Mix-Modus sind und gleich wechseln wollen, bevorzuge Wörter, die eine +1/-1 Brücke besitzen!
       const rawNeighbors = (adj.get(baseWord) || []).filter(c => {
         return !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord);
       });
 
       if (rawNeighbors.length === 0) {
-        const jumpLen = getNextSmoothLength([...baseWord].length, mode, graphs);
-        const jumpGraph = graphs[jumpLen] || graphForLen;
-        const freshStart = pickFreshStartNode(jumpGraph.nodes, jumpGraph.adj, baseWord);
-        const freshNeighbors = (jumpGraph.adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+        // Sackgasse in gleicher Länge: im Mix-Modus zuerst +1/-1 Brücke vom aktuellen Wort prüfen!
+        if (mode === 'mix') {
+          const fallbackBridges = [
+            ...(graphForLen.insertAdj.get(baseWord) || []),
+            ...(graphForLen.deleteAdj.get(baseWord) || [])
+          ].filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+
+          if (fallbackBridges.length > 0) {
+            const bridge = shuffleArray(fallbackBridges)[0];
+            stepsInCurrentCluster = 0;
+            recordStepUsage(baseWord, bridge.nextWord, bridge.changedIndices);
+            return {
+              word: baseWord,
+              nextWord: bridge.nextWord,
+              transitionType: bridge.transitionType,
+              insertIndex: bridge.insertIndex,
+              deleteIndex: bridge.deleteIndex,
+              changedIndices: bridge.changedIndices,
+              hint: bridge.hint
+            };
+          }
+        }
+
+        const freshStart = pickFreshStartNode(nodes, adj, baseWord);
+        const freshNeighbors = (adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
         const chosenFresh = freshNeighbors.length > 0
           ? shuffleArray(freshNeighbors)[0]
-          : shuffleArray(jumpGraph.adj.get(freshStart.word) || [])[0];
+          : shuffleArray(adj.get(freshStart.word) || [])[0];
 
         if (chosenFresh) {
           stepsInCurrentCluster = 1;
@@ -956,6 +1078,7 @@
           return {
             word: freshStart.word,
             nextWord: chosenFresh.nextWord,
+            transitionType: 'replace',
             changedIndices: chosenFresh.changedIndices,
             hint: chosenFresh.hint
           };
@@ -968,6 +1091,15 @@
         const sig = cand.changedIndices.join(',');
         if (sig !== lastSig) score += 35;
         if (cand.changedIndices.length === 2) score += 20;
+
+        // Bonus im Mix-Modus, wenn das Zielwort eine +1 oder -1 Brücke für den nächsten Zug bereitstellt
+        if (mode === 'mix' && stepsInCurrentCluster >= 1) {
+          const hasBridge =
+            ((graphForLen.insertAdj.get(cand.nextWord) || []).some(b => !usedWordsSession.has(b.nextWord))) ||
+            ((graphForLen.deleteAdj.get(cand.nextWord) || []).some(b => !usedWordsSession.has(b.nextWord)));
+          if (hasBridge) score += 65;
+        }
+
         const nextDegree = (adj.get(cand.nextWord) || []).filter(n => !usedWordsSession.has(n.nextWord)).length;
         if (nextDegree >= 2) score += 15;
         return { cand, score };
@@ -977,12 +1109,12 @@
       const chosen = scored[0].cand;
 
       stepsInCurrentCluster++;
-
       recordStepUsage(baseWord, chosen.nextWord, chosen.changedIndices);
 
       return {
         word: baseWord,
         nextWord: chosen.nextWord,
+        transitionType: 'replace',
         changedIndices: chosen.changedIndices,
         hint: chosen.hint
       };
@@ -1804,7 +1936,32 @@
 
     function processKeyPress(key) {
       const step = getCurrentStep();
-      if (!step || !Array.isArray(step.changedIndices) || step.changedIndices.length === 0) return;
+      if (!step) return;
+      const tType = step.transitionType || 'replace';
+
+      // Sonderfall: -1 Buchstabe entfernen (Backspace / Entfernen-Klick)
+      if (tType === 'delete') {
+        if (key === 'BACKSPACE' || key === 'DELETE_TARGET') {
+          playSound('pling');
+          gameState.isSolvedReveal = true;
+          gameState.solvedWordsCount = (gameState.solvedWordsCount || 0) + 1;
+          renderGame(false);
+          broadcastState('pling', false, false);
+          setTimeout(() => {
+            if (gameState.status !== 'playing') return;
+            gameState.isSolvedReveal = false;
+            advanceToNextWord(true);
+          }, 1150);
+        } else {
+          // Falls jemand versehentlich einen Buchstaben tippt statt ⌫ zu drücken, kurz wackeln
+          playSound('wrong');
+          triggerShake();
+          broadcastState('wrong', false, true);
+        }
+        return;
+      }
+
+      if (!Array.isArray(step.changedIndices) || step.changedIndices.length === 0) return;
       const targets = step.changedIndices;
       const inputMap = { ...(gameState.currentInput || {}) };
 
@@ -1839,11 +1996,19 @@
 
       const allFilled = targets.every(idx => Boolean(gameState.currentInput[idx]));
       if (allFilled) {
-        const candidateChars = [...step.word];
-        targets.forEach(idx => {
-          candidateChars[idx] = gameState.currentInput[idx];
-        });
-        const candidateWord = candidateChars.join('');
+        let candidateWord = '';
+        if (tType === 'insert') {
+          const insIdx = step.insertIndex;
+          const baseChars = [...step.word];
+          baseChars.splice(insIdx, 0, gameState.currentInput[insIdx]);
+          candidateWord = baseChars.join('');
+        } else {
+          const candidateChars = [...step.word];
+          targets.forEach(idx => {
+            candidateChars[idx] = gameState.currentInput[idx];
+          });
+          candidateWord = candidateChars.join('');
+        }
 
         if (candidateWord === step.nextWord) {
           playSound('pling');
@@ -1954,7 +2119,19 @@
 
       const row = document.getElementById('wordTilesRow');
       row.innerHTML = '';
-      const wordLen = wordChars.length;
+      const tType = step.transitionType || 'replace';
+
+      // Bei 'insert' zeigen wir direkt die neue Wortlänge mit der leeren '+'-Lücke an der Einfügeposition!
+      // Bei 'delete' zeigen wir das aktuelle Wort (oder nach Lösung das verkürzte Wort).
+      let displayChars = [...wordChars];
+      if (tType === 'insert') {
+        const insIdx = step.insertIndex;
+        displayChars.splice(insIdx, 0, '+');
+      } else if (tType === 'delete' && gameState.isSolvedReveal) {
+        displayChars = [...step.nextWord];
+      }
+
+      const wordLen = displayChars.length;
 
       row.className = wordLen >= 6
         ? 'flex justify-center items-center gap-1.5 sm:gap-2.5 py-1'
@@ -1967,34 +2144,54 @@
         : 'w-14 h-16 sm:w-16 sm:h-20 text-3xl sm:text-4xl rounded-2xl';
 
       for (let i = 0; i < wordLen; i++) {
-        const isTarget = targets.has(i);
+        const isTarget = !(tType === 'delete' && gameState.isSolvedReveal) && targets.has(i);
         const typedChar = gameState.currentInput[i];
         const tile = document.createElement('div');
 
         let tileClass = 'tile-fixed text-white';
-        let displayChar = wordChars[i];
+        let displayChar = displayChars[i];
         let charOpacityClass = '';
 
         if (gameState.isSolvedReveal) {
-          displayChar = isTarget && typedChar ? typedChar : wordChars[i];
-          tileClass = isTarget ? 'tile-solved animate-success' : 'tile-fixed border-emerald-400/70 text-emerald-100';
+          if (tType === 'delete') {
+            tileClass = 'tile-fixed border-emerald-400/70 text-emerald-100 animate-success';
+          } else {
+            displayChar = isTarget && typedChar ? typedChar : displayChars[i];
+            tileClass = isTarget ? 'tile-solved animate-success' : 'tile-fixed border-emerald-400/70 text-emerald-100';
+          }
         } else if (isTarget) {
-          if (typedChar) {
+          if (tType === 'delete') {
+            tileClass = 'bg-gradient-to-br from-rose-500 to-rose-700 border-2 border-rose-200 text-white shadow-lg shadow-rose-500/40 cursor-pointer relative';
+            charOpacityClass = 'line-through decoration-2';
+            if (canAct) {
+              tile.title = 'Klicken oder ⌫ drücken, um diesen Buchstaben zu streichen';
+              tile.addEventListener('click', () => handleKeyInput('DELETE_TARGET'));
+            }
+          } else if (typedChar) {
             tileClass = 'tile-target-filled';
             displayChar = typedChar;
           } else {
             tileClass = 'tile-target';
-            displayChar = wordChars[i];
-            charOpacityClass = 'opacity-55';
+            displayChar = tType === 'insert' ? '+' : displayChars[i];
+            charOpacityClass = tType === 'insert' ? 'opacity-80' : 'opacity-55';
           }
         }
 
         tile.className = `${sizeClasses} flex items-center justify-center font-black transition-all ${tileClass} ${withFlip ? 'animate-flip' : ''}`;
-        tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span>`;
+        if (!gameState.isSolvedReveal && isTarget && tType === 'delete') {
+          tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span><span class="absolute -top-1.5 -right-1.5 text-[10px] bg-slate-950 text-rose-300 border border-rose-400 rounded-full px-1 leading-tight">⌫</span>`;
+        } else {
+          tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span>`;
+        }
         row.appendChild(tile);
       }
 
-      document.getElementById('hintText').textContent = step.hint;
+      const modeBadge = tType === 'insert'
+        ? ' (+1 Buchstabe einfügen)'
+        : tType === 'delete'
+        ? ' (-1 Buchstabe mit ⌫ streichen)'
+        : '';
+      document.getElementById('hintText').textContent = step.hint + modeBadge;
 
       const btnSkip = document.getElementById('btnSkip');
       btnSkip.disabled = !canAct;
