@@ -218,6 +218,16 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Wortlängen-Modus</label>
+          <select id="localLengthMode" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-amber-400">
+            <option value="mix" selected>Variabel (4–6 Buchstaben Mix)</option>
+            <option value="4">Nur 4 Buchstaben (Blitz-Modus)</option>
+            <option value="5">Nur 5 Buchstaben (Klassik)</option>
+            <option value="6">Nur 6 Buchstaben (Profi-Modus)</option>
+          </select>
+        </div>
+
         <div id="localNamesContainer" class="space-y-2.5"></div>
       </div>
 
@@ -272,6 +282,15 @@
               <label class="block text-[11px] text-slate-400 mb-1">Startpunkte</label>
               <input id="onlineStartPoints" type="number" min="10" max="500" step="5" value="30"
                 class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Wortlängen-Modus</label>
+              <select id="onlineLengthMode" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-bold text-sm">
+                <option value="mix" selected>Variabel (4–6 Buchstaben)</option>
+                <option value="4">Nur 4 Buchstaben</option>
+                <option value="5">Nur 5 Buchstaben</option>
+                <option value="6">Nur 6 Buchstaben</option>
+              </select>
             </div>
             <button id="btnCreateRoom" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wide transition">
               Raum erstellen
@@ -458,9 +477,44 @@
     });
 
     // =========================================================================
-    // 2. EXTERNER WORT-POOL (words.json) & DYNAMISCHER KETTEN-ASSEMBLER
+    // 2. EXTERNER WORT-POOL (words.json) & MULTI-LÄNGEN KETTEN-ASSEMBLER (4–6 Buchstaben)
     // =========================================================================
-    const FALLBACK_WORD_POOL = [{"word": "PASTA", "hint": "Italienische Nudeln"}, {"word": "PISTE", "hint": "Abfahrt beim Skifahren"}, {"word": "HIRTE", "hint": "Hütet Schafe"}, {"word": "HARFE", "hint": "Großes Zupfinstrument"}, {"word": "KARTE", "hint": "Landplan oder Eintrittsticket"}, {"word": "KANTE", "hint": "Scharfer Rand"}, {"word": "TANTE", "hint": "Schwester von Mutter oder Vater"}, {"word": "TANNE", "hint": "Klassischer Weihnachtsbaum"}, {"word": "KANNE", "hint": "Gefäß für Kaffee oder Tee"}, {"word": "SONNE", "hint": "Stern am Taghimmel"}, {"word": "TONNE", "hint": "1.000 Kilogramm oder Müllbehälter"}, {"word": "WONNE", "hint": "Große Freude & Glückseligkeit"}, {"word": "NONNE", "hint": "Ordensschwester im Kloster"}, {"word": "SORTE", "hint": "Bestimmte Art oder Variante"}, {"word": "TORTE", "hint": "Festlicher Sahnekuchen"}, {"word": "WORTE", "hint": "Gesprochene Begriffe"}, {"word": "WERTE", "hint": "Ideale oder Messzahlen"}, {"word": "FORST", "hint": "Bewirtschafteter Wald"}, {"word": "DURST", "hint": "Verlangen nach Wasser"}, {"word": "WURST", "hint": "Herzhafter Brotbelag"}, {"word": "GUNST", "hint": "Wohlwollen & Zuneigung"}, {"word": "KUNST", "hint": "Malerei, Musik & Skulptur"}, {"word": "DUNST", "hint": "Feiner Nebel oder Küchendampf"}, {"word": "STEIN", "hint": "Hartes Mineral / Felsenstück"}, {"word": "STERN", "hint": "Leuchtet nachts am Himmel"}, {"word": "STIRN", "hint": "Obere Partie des Gesichts"}, {"word": "STIER", "hint": "Sternzeichen & männliches Rind"}, {"word": "STIEL", "hint": "Langer Griff eines Besens"}, {"word": "SPIEL", "hint": "Brett-, Karten- oder Videospaß"}, {"word": "SPION", "hint": "Geheimagent"}, {"word": "BETON", "hint": "Grauer Baustoff aus Zement"}, {"word": "SALON", "hint": "Friseurladen oder Empfangssaal"}, {"word": "BALON", "hint": "Historische Korbball-Variante"}, {"word": "TRAUM", "hint": "Erlebnis im Schlaf"}, {"word": "RAUCH", "hint": "Steigt vom Lagerfeuer auf"}, {"word": "BAUCH", "hint": "Körpermitte"}, {"word": "LAUCH", "hint": "Porree-Gemüse"}, {"word": "TAUCH", "hint": "Ab ins Wasser!"}, {"word": "TUSCH", "hint": "Kurze Orchester-Fanfare"}, {"word": "BUSCH", "hint": "Dichter Strauch im Garten"}, {"word": "FISCH", "hint": "Tier mit Kiemen und Flossen"}, {"word": "TISCH", "hint": "Möbelstück zum Essen oder Arbeiten"}, {"word": "WISCH", "hint": "Schneller Wisch oder Zettel (ugs.)"}, {"word": "WOLKE", "hint": "Schwebt weiß am Himmel"}, {"word": "WELLE", "hint": "Wasserberg im Meer"}];
+    const FALLBACK_WORD_POOL = [
+      {"word": "BALL", "hint": "Rundes Spiel- und Sportgerät"},
+      {"word": "WALL", "hint": "Schutzwall aus Erde oder Stein"},
+      {"word": "WALD", "hint": "Große Fläche voller Bäume"},
+      {"word": "BALD", "hint": "In kurzer Zeit"},
+      {"word": "BAND", "hint": "Musikgruppe oder Stoffstreifen"},
+      {"word": "HAND", "hint": "Greiforgan am Ende des Arms"},
+      {"word": "SAND", "hint": "Feine Gesteinskörner am Strand"},
+      {"word": "LAND", "hint": "Staat oder Gegenteil von Stadt"},
+      {"word": "PASTA", "hint": "Italienische Nudeln"},
+      {"word": "PISTE", "hint": "Abfahrt beim Skifahren"},
+      {"word": "HIRTE", "hint": "Hütet Schafe"},
+      {"word": "HARFE", "hint": "Großes Zupfinstrument"},
+      {"word": "KARTE", "hint": "Landplan oder Eintrittsticket"},
+      {"word": "KANTE", "hint": "Scharfer Rand"},
+      {"word": "TANTE", "hint": "Schwester von Mutter oder Vater"},
+      {"word": "TANNE", "hint": "Klassischer Weihnachtsbaum"},
+      {"word": "KANNE", "hint": "Gefäß für Kaffee oder Tee"},
+      {"word": "SONNE", "hint": "Stern am Taghimmel"},
+      {"word": "TONNE", "hint": "1.000 Kilogramm oder Müllbehälter"},
+      {"word": "STEIN", "hint": "Hartes Mineral / Felsenstück"},
+      {"word": "STERN", "hint": "Leuchtet nachts am Himmel"},
+      {"word": "STIRN", "hint": "Obere Partie des Gesichts"},
+      {"word": "STIER", "hint": "Sternzeichen & männliches Rind"},
+      {"word": "STIEL", "hint": "Langer Griff eines Besens"},
+      {"word": "SPIEL", "hint": "Brett-, Karten- oder Videospaß"},
+      {"word": "GARTEN", "hint": "Grünfläche am Haus"},
+      {"word": "KARTEN", "hint": "Spielblätter oder Landpläne"},
+      {"word": "KANTEN", "hint": "Scharfe Ränder"},
+      {"word": "TANTEN", "hint": "Schwestern der Eltern"},
+      {"word": "TANNEN", "hint": "Klassische Weihnachtsbäume"},
+      {"word": "KANNEN", "hint": "Gefäße für Kaffee oder Tee"},
+      {"word": "WASSER", "hint": "Klare Flüssigkeit zum Trinken"},
+      {"word": "MESSER", "hint": "Schneidewerkzeug in der Küche"},
+      {"word": "BESSER", "hint": "Steigerung von gut"}
+    ];
 
     let WORD_POOL = [...FALLBACK_WORD_POOL];
     let WORD_CHAINS = [];
@@ -469,76 +523,80 @@
     function getChangedIndices(w1, w2) {
       const a = [...w1];
       const b = [...w2];
-      if (a.length !== 5 || b.length !== 5) return null;
+      if (a.length !== b.length || a.length < 4 || a.length > 6) return null;
       const diffs = [];
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < a.length; i++) {
         if (a[i] !== b[i]) diffs.push(i);
       }
       return (diffs.length >= 1 && diffs.length <= 2) ? diffs : null;
     }
 
     function assembleDynamicChains(pool) {
-      const uniqueMap = new Map();
+      const byLen = { 4: new Map(), 5: new Map(), 6: new Map() };
       for (const item of pool) {
         if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
         const w = item.word.trim().toUpperCase();
         const h = item.hint.trim();
-        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
-          uniqueMap.set(w, { word: w, hint: h });
+        const len = [...w].length;
+        if ((len === 4 || len === 5 || len === 6) && h.length > 0 && !byLen[len].has(w)) {
+          byLen[len].set(w, { word: w, hint: h });
         }
       }
-      const nodes = Array.from(uniqueMap.values());
-      if (nodes.length < 2) return [];
 
-      const adj = new Map();
-      nodes.forEach(n => adj.set(n.word, []));
+      const assembledChains = [];
+      for (const len of [4, 5, 6]) {
+        const nodes = Array.from(byLen[len].values());
+        if (nodes.length < 2) continue;
 
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = 0; j < nodes.length; j++) {
-          if (i === j) continue;
-          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
-          if (diffs) {
-            adj.get(nodes[i].word).push({
-              nextWord: nodes[j].word,
-              changedIndices: diffs,
-              hint: nodes[j].hint
-            });
+        const adj = new Map();
+        nodes.forEach(n => adj.set(n.word, []));
+
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = 0; j < nodes.length; j++) {
+            if (i === j) continue;
+            const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+            if (diffs) {
+              adj.get(nodes[i].word).push({
+                nextWord: nodes[j].word,
+                changedIndices: diffs,
+                hint: nodes[j].hint
+              });
+            }
           }
         }
-      }
 
-      const shuffledStarts = shuffleArray(nodes.filter(n => adj.get(n.word).length > 0));
-      const assembledChains = [];
-      const usedTransitions = new Set();
+        const shuffledStarts = shuffleArray(nodes.filter(n => adj.get(n.word).length > 0));
+        const usedTransitions = new Set();
 
-      for (const startNode of shuffledStarts) {
-        let currentWord = startNode.word;
-        const visitedInChain = new Set([currentWord]);
-        const steps = [];
+        for (const startNode of shuffledStarts) {
+          let currentWord = startNode.word;
+          const visitedInChain = new Set([currentWord]);
+          const steps = [];
 
-        while (steps.length < 14) {
-          const candidates = adj.get(currentWord) || [];
-          const fresh = candidates.filter(c => !visitedInChain.has(c.nextWord));
-          if (fresh.length === 0) break;
+          while (steps.length < 14) {
+            const candidates = adj.get(currentWord) || [];
+            const fresh = candidates.filter(c => !visitedInChain.has(c.nextWord));
+            if (fresh.length === 0) break;
 
-          const unseenEdge = fresh.filter(c => !usedTransitions.has(`${currentWord}->${c.nextWord}`));
-          const choicePool = unseenEdge.length > 0 ? unseenEdge : fresh;
-          const chosen = choicePool[Math.floor(Math.random() * choicePool.length)];
+            const unseenEdge = fresh.filter(c => !usedTransitions.has(`${currentWord}->${c.nextWord}`));
+            const choicePool = unseenEdge.length > 0 ? unseenEdge : fresh;
+            const chosen = choicePool[Math.floor(Math.random() * choicePool.length)];
 
-          steps.push({
-            word: currentWord,
-            nextWord: chosen.nextWord,
-            changedIndices: chosen.changedIndices,
-            hint: chosen.hint
-          });
+            steps.push({
+              word: currentWord,
+              nextWord: chosen.nextWord,
+              changedIndices: chosen.changedIndices,
+              hint: chosen.hint
+            });
 
-          usedTransitions.add(`${currentWord}->${chosen.nextWord}`);
-          visitedInChain.add(chosen.nextWord);
-          currentWord = chosen.nextWord;
-        }
+            usedTransitions.add(`${currentWord}->${chosen.nextWord}`);
+            visitedInChain.add(chosen.nextWord);
+            currentWord = chosen.nextWord;
+          }
 
-        if (steps.length >= 2) {
-          assembledChains.push(steps);
+          if (steps.length >= 2) {
+            assembledChains.push(steps);
+          }
         }
       }
 
@@ -555,13 +613,16 @@
         if (chains.length > 0) {
           WORD_POOL = list;
           WORD_CHAINS = chains;
-          wordPoolSource = `words.json (${list.length} Wörter)`;
+          const c4 = list.filter(x => x && x.word && [...x.word.trim()].length === 4).length;
+          const c5 = list.filter(x => x && x.word && [...x.word.trim()].length === 5).length;
+          const c6 = list.filter(x => x && x.word && [...x.word.trim()].length === 6).length;
+          wordPoolSource = `words.json (${c4}×4er, ${c5}×5er, ${c6}×6er)`;
           updatePoolStatusBadge();
           return;
         }
       } catch (err) {}
       WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
-      wordPoolSource = `Basis-Pool (${FALLBACK_WORD_POOL.length} Wörter)`;
+      wordPoolSource = `Basis-Pool (${FALLBACK_WORD_POOL.length} Wörter, 4–6 Buchstaben)`;
       updatePoolStatusBadge();
     }
 
@@ -574,7 +635,6 @@
 
     WORD_CHAINS = assembleDynamicChains(FALLBACK_WORD_POOL);
 
-    // =========================================================================
     // 3. WEB AUDIO API SOUND-ENGINE
     // =========================================================================
     let audioCtx = null;
@@ -643,11 +703,12 @@
     }
 
     // =========================================================================
-    // 4. SPIELZUSTAND & ZUFALLS-GENERATOR
+    // 4. SPIELZUSTAND & MULTI-LÄNGEN ZUFALLS-GENERATOR (4–6 Buchstaben)
     // =========================================================================
     let gameState = {
       mode: 'local', // 'local' | 'online-host' | 'online-guest'
       status: 'menu', // 'menu' | 'playing' | 'gameover'
+      lengthMode: 'mix', // 'mix' | '4' | '5' | '6'
       players: [],
       activeIndex: 0,
       chainOrder: [],
@@ -684,19 +745,20 @@
       return copy;
     }
 
-    let cachedGraph = null;
+    let cachedGraphs = null;
     let cachedGraphPoolSize = -1;
     let usedWordsSession = new Set();
     let usedTransitionsSession = new Set();
     let recentWordHistory = [];
     let recentChangedSignatures = [];
     let stepsInCurrentCluster = 0;
+    let currentLengthDirection = 1;
 
     function loadPersistentHistory() {
       try {
         const raw = localStorage.getItem('lv_recent_words');
         const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed.slice(-120) : [];
+        return Array.isArray(parsed) ? parsed.slice(-160) : [];
       } catch (e) {
         return [];
       }
@@ -704,7 +766,7 @@
 
     function savePersistentHistory(list) {
       try {
-        localStorage.setItem('lv_recent_words', JSON.stringify(list.slice(-120)));
+        localStorage.setItem('lv_recent_words', JSON.stringify(list.slice(-160)));
       } catch (e) {}
     }
 
@@ -714,47 +776,96 @@
       recentWordHistory = loadPersistentHistory();
       recentChangedSignatures = [];
       stepsInCurrentCluster = 0;
+      currentLengthDirection = Math.random() < 0.5 ? 1 : -1;
     }
 
     function getWordPatternKey(word) {
-      // Erfasst Wortfamilie / Stamm-Cluster (z. B. gleiche 3er-Sequenz oder gleiche Endung), um Schleifen in einer Endung zu verhindern
       const chars = [...word];
+      if (chars.length === 4) {
+        return chars.slice(1, 3).join('') + '|' + chars.slice(2).join('');
+      }
+      if (chars.length === 6) {
+        return chars.slice(1, 4).join('') + '|' + chars.slice(3).join('');
+      }
       return chars.slice(1, 4).join('') + '|' + chars.slice(2).join('');
     }
 
-    function buildAdjacencyGraph(pool) {
-      if (cachedGraph && cachedGraphPoolSize === pool.length) {
-        return cachedGraph;
+    function buildMultiLengthGraphs(pool) {
+      if (cachedGraphs && cachedGraphPoolSize === pool.length) {
+        return cachedGraphs;
       }
-      const uniqueMap = new Map();
+      const byLen = { 4: new Map(), 5: new Map(), 6: new Map() };
       for (const item of pool) {
         if (!item || typeof item.word !== 'string' || typeof item.hint !== 'string') continue;
         const w = item.word.trim().toUpperCase();
         const h = item.hint.trim();
-        if ([...w].length === 5 && h.length > 0 && !uniqueMap.has(w)) {
-          uniqueMap.set(w, { word: w, hint: h });
+        const len = [...w].length;
+        if ((len === 4 || len === 5 || len === 6) && h.length > 0 && !byLen[len].has(w)) {
+          byLen[len].set(w, { word: w, hint: h, len });
         }
       }
-      const nodes = Array.from(uniqueMap.values());
-      const adj = new Map();
-      nodes.forEach(n => adj.set(n.word, []));
 
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = 0; j < nodes.length; j++) {
-          if (i === j) continue;
-          const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
-          if (diffs) {
-            adj.get(nodes[i].word).push({
-              nextWord: nodes[j].word,
-              changedIndices: diffs,
-              hint: nodes[j].hint
-            });
+      const graphs = {};
+      for (const len of [4, 5, 6]) {
+        const nodes = Array.from(byLen[len].values());
+        const adj = new Map();
+        nodes.forEach(n => adj.set(n.word, []));
+
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = 0; j < nodes.length; j++) {
+            if (i === j) continue;
+            const diffs = getChangedIndices(nodes[i].word, nodes[j].word);
+            if (diffs) {
+              adj.get(nodes[i].word).push({
+                nextWord: nodes[j].word,
+                changedIndices: diffs,
+                hint: nodes[j].hint
+              });
+            }
           }
         }
+        graphs[len] = { nodes, adj };
       }
-      cachedGraph = { nodes, adj };
+
+      cachedGraphs = graphs;
       cachedGraphPoolSize = pool.length;
-      return cachedGraph;
+      return graphs;
+    }
+
+    function getNextSmoothLength(prevLen, mode = 'mix', graphs = null) {
+      if (mode === '4' || mode === '5' || mode === '6') {
+        const fixed = Number(mode);
+        if (!graphs || (graphs[fixed] && graphs[fixed].nodes.length >= 2)) return fixed;
+      }
+
+      const availableLens = [4, 5, 6].filter(L => !graphs || (graphs[L] && graphs[L].nodes.length >= 2));
+      if (availableLens.length === 0) return 5;
+      if (availableLens.length === 1) return availableLens[0];
+
+      if (!prevLen) {
+        return availableLens.includes(5) ? 5 : availableLens[0];
+      }
+
+      // Sanfte schrittweise Längenänderung: 4 -> 5 -> 6 bzw. 6 -> 5 -> 4
+      if (prevLen === 4) {
+        currentLengthDirection = 1;
+        return availableLens.includes(5) ? 5 : availableLens[availableLens.length - 1];
+      }
+      if (prevLen === 6) {
+        currentLengthDirection = -1;
+        return availableLens.includes(5) ? 5 : availableLens[0];
+      }
+
+      let candidate = prevLen + currentLengthDirection;
+      if (candidate > 6) {
+        currentLengthDirection = -1;
+        candidate = 5;
+      } else if (candidate < 4) {
+        currentLengthDirection = 1;
+        candidate = 5;
+      }
+      if (availableLens.includes(candidate)) return candidate;
+      return availableLens.find(L => L !== prevLen) || availableLens[0];
     }
 
     function recordStepUsage(fromWord, toWord, changedIndices) {
@@ -764,8 +875,8 @@
       usedTransitionsSession.add(`${toWord}->${fromWord}`);
 
       recentWordHistory.push(fromWord, toWord);
-      if (recentWordHistory.length > 120) {
-        recentWordHistory = recentWordHistory.slice(-120);
+      if (recentWordHistory.length > 160) {
+        recentWordHistory = recentWordHistory.slice(-160);
       }
       savePersistentHistory(recentWordHistory);
 
@@ -782,38 +893,44 @@
       if (pool.length === 0) return nodes[0];
 
       const recentSet = new Set(recentWordHistory);
-      const recentPatterns = new Set(recentWordHistory.slice(-12).map(getWordPatternKey));
+      const recentPatterns = new Set(recentWordHistory.slice(-14).map(getWordPatternKey));
 
-      // 1. Komplett unbenutzt (weder in dieser Partie noch in den letzten 120 Wörtern) + anderes Wortmuster
       let tier1 = pool.filter(n => !usedWordsSession.has(n.word) && !recentSet.has(n.word) && !recentPatterns.has(getWordPatternKey(n.word)));
       if (tier1.length > 0) return shuffleArray(tier1)[0];
 
-      // 2. In dieser Partie noch unbenutzt & nicht in den letzten 40 Wörtern
       const last40 = new Set(recentWordHistory.slice(-40));
       let tier2 = pool.filter(n => !usedWordsSession.has(n.word) && !last40.has(n.word));
       if (tier2.length > 0) return shuffleArray(tier2)[0];
 
-      // 3. In dieser Partie noch unbenutzt
       let tier3 = pool.filter(n => !usedWordsSession.has(n.word));
       if (tier3.length > 0) return shuffleArray(tier3)[0];
 
-      // Reset der Session-Sperre, wenn wirklich alle 500+ Wörter durchgespielt wurden
-      usedWordsSession.clear();
-      usedTransitionsSession.clear();
+      pool.forEach(n => usedWordsSession.delete(n.word));
       const notLast15 = pool.filter(n => !recentWordHistory.slice(-15).includes(n.word));
       return shuffleArray(notLast15.length > 0 ? notLast15 : pool)[0];
     }
 
     function pickNextNonRepeatingStep(currentWordOverride = null) {
-      const { nodes, adj } = buildAdjacencyGraph(WORD_POOL);
-      if (nodes.length < 2) {
+      const graphs = buildMultiLengthGraphs(WORD_POOL);
+      const mode = gameState.lengthMode || 'mix';
+      const prevLen = currentWordOverride ? [...currentWordOverride].length : null;
+
+      // Nach 4 Schritten in derselben Wortfamilie (oder bei Start) auf eine neue Wortlänge / neues Cluster wechseln
+      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= 4;
+      const targetLen = (!currentWordOverride || forceClusterJump)
+        ? getNextSmoothLength(prevLen, mode, graphs)
+        : prevLen;
+
+      const graphForLen = graphs[targetLen] || graphs[5] || graphs[4] || graphs[6];
+      if (!graphForLen || graphForLen.nodes.length < 2) {
         return { word: 'STERN', nextWord: 'STEIN', changedIndices: [2], hint: 'Hartes Mineral / Felsenstück' };
       }
 
-      // Nach spätestens 4 Schritten in derselben Wortfamilie gezielt in einen völlig anderen Bereich des Wörterbuchs springen!
-      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= 4;
+      const { nodes, adj } = graphForLen;
+      let baseWord = (!forceClusterJump && currentWordOverride && [...currentWordOverride].length === targetLen)
+        ? currentWordOverride
+        : null;
 
-      let baseWord = forceClusterJump ? null : currentWordOverride;
       if (!baseWord) {
         const startNode = pickFreshStartNode(nodes, adj, currentWordOverride);
         baseWord = startNode.word;
@@ -824,19 +941,18 @@
       const last30Set = new Set(recentWordHistory.slice(-30));
       const lastSig = recentChangedSignatures[recentChangedSignatures.length - 1] || '';
 
-      // Alle Nachbarn des aktuellen Wortes bewerten (Anti-Schleifen-Scoring)
       const rawNeighbors = (adj.get(baseWord) || []).filter(c => {
-        // Harte Sperre: Niemals ein Wort wählen, das in dieser Partie oder in den letzten 30 Wörtern schon vorkam!
         return !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord);
       });
 
       if (rawNeighbors.length === 0) {
-        // Sackgasse ohne frische Nachbarn -> Sofortiger Sprung zu einem komplett neuen, unbenutzten Startwort!
-        const freshStart = pickFreshStartNode(nodes, adj, baseWord);
-        const freshNeighbors = (adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
+        const jumpLen = getNextSmoothLength([...baseWord].length, mode, graphs);
+        const jumpGraph = graphs[jumpLen] || graphForLen;
+        const freshStart = pickFreshStartNode(jumpGraph.nodes, jumpGraph.adj, baseWord);
+        const freshNeighbors = (jumpGraph.adj.get(freshStart.word) || []).filter(c => !usedWordsSession.has(c.nextWord) && !last30Set.has(c.nextWord));
         const chosenFresh = freshNeighbors.length > 0
           ? shuffleArray(freshNeighbors)[0]
-          : shuffleArray(adj.get(freshStart.word) || [])[0];
+          : shuffleArray(jumpGraph.adj.get(freshStart.word) || [])[0];
 
         if (chosenFresh) {
           stepsInCurrentCluster = 1;
@@ -850,25 +966,20 @@
         }
       }
 
-      // Kandidaten sortieren:
-      // - Bevorzuge Wörter, die auch über mehrere Runden (recentWordHistory) noch nicht dran waren
-      // - Bevorzuge Übergänge, die an anderen Buchstaben-Positionen ansetzen als der letzte Zug (verhindert z. B. ständig nur Position 0 zu tauschen)
-      // - Bevorzuge 2-Buchstaben-Sprünge ab und zu, um aus Reim-Clustern auszubrechen
       const scored = shuffleArray(rawNeighbors).map(cand => {
         let score = 0;
         if (!recentSet.has(cand.nextWord)) score += 100;
         const sig = cand.changedIndices.join(',');
         if (sig !== lastSig) score += 35;
-        if (cand.changedIndices.length === 2) score += 20; // Wechselt in ein neues Wortmuster!
+        if (cand.changedIndices.length === 2) score += 20;
         const nextDegree = (adj.get(cand.nextWord) || []).filter(n => !usedWordsSession.has(n.nextWord)).length;
-        if (nextDegree >= 2) score += 15; // Verhindert Sackgassen im nächsten Zug
+        if (nextDegree >= 2) score += 15;
         return { cand, score };
       });
 
       scored.sort((a, b) => b.score - a.score);
       const chosen = scored[0].cand;
 
-      // Wenn 2 Buchstaben geändert wurden, gilt das als neuer Cluster-Einstieg
       if (chosen.changedIndices.length === 2) {
         stepsInCurrentCluster = 1;
       } else {
@@ -903,7 +1014,6 @@
       return gameState.currentStep;
     }
 
-    // =========================================================================
     // 5. NAVIGATION & UI-HILFSFUNKTIONEN
     // =========================================================================
     const screens = ['screenMenu', 'screenLocalSetup', 'screenOnlineSetup', 'screenGame', 'screenGameOver'];
@@ -967,6 +1077,8 @@
       ensureAudio();
       const inputs = Array.from(document.getElementById('localNamesContainer').querySelectorAll('input'));
       const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('localStartPoints').value, 10) || 30));
+      const lenModeEl = document.getElementById('localLengthMode');
+      gameState.lengthMode = lenModeEl ? lenModeEl.value : 'mix';
 
       const players = inputs.map((inp, idx) => ({
         id: 'local-' + idx,
@@ -1113,6 +1225,8 @@
 
       const hostName = document.getElementById('onlinePlayerName').value.trim() || 'Host';
       const startPts = Math.max(10, Math.min(999, parseInt(document.getElementById('onlineStartPoints').value, 10) || 30));
+      const onlineLenEl = document.getElementById('onlineLengthMode');
+      gameState.lengthMode = onlineLenEl ? onlineLenEl.value : 'mix';
 
       roomCode = generateRoomCode();
       myPeerId = getPersistentClientId();
@@ -1780,7 +1894,19 @@
 
       const row = document.getElementById('wordTilesRow');
       row.innerHTML = '';
-      for (let i = 0; i < 5; i++) {
+      const wordLen = wordChars.length;
+
+      row.className = wordLen >= 6
+        ? 'flex justify-center items-center gap-1.5 sm:gap-2.5 py-1'
+        : 'flex justify-center items-center gap-2 sm:gap-3 py-1';
+
+      const sizeClasses = wordLen >= 6
+        ? 'w-11 h-14 sm:w-14 sm:h-18 text-2xl sm:text-3xl rounded-xl sm:rounded-2xl'
+        : wordLen === 4
+        ? 'w-16 h-18 sm:w-20 sm:h-24 text-3xl sm:text-4xl rounded-2xl'
+        : 'w-14 h-16 sm:w-16 sm:h-20 text-3xl sm:text-4xl rounded-2xl';
+
+      for (let i = 0; i < wordLen; i++) {
         const isTarget = targets.has(i);
         const typedChar = gameState.currentInput[i];
         const tile = document.createElement('div');
@@ -1803,7 +1929,7 @@
           }
         }
 
-        tile.className = `w-14 h-16 sm:w-16 sm:h-20 rounded-2xl flex items-center justify-center text-3xl sm:text-4xl font-black transition-all ${tileClass} ${withFlip ? 'animate-flip' : ''}`;
+        tile.className = `${sizeClasses} flex items-center justify-center font-black transition-all ${tileClass} ${withFlip ? 'animate-flip' : ''}`;
         tile.innerHTML = `<span class="${charOpacityClass}">${escapeHtml(displayChar)}</span>`;
         row.appendChild(tile);
       }
