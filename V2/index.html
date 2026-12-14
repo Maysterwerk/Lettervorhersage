@@ -161,7 +161,7 @@
             <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300">1 Gerät</span>
           </div>
           <h3 class="text-lg font-extrabold text-white group-hover:text-amber-300 transition">Lokal (Pass & Play)</h3>
-          <p class="text-xs text-slate-400 mt-1">2–6 Spieler an einem Smartphone oder Tablet. Perfekt für die Couch.</p>
+          <p class="text-xs text-slate-400 mt-1">1–6 Spieler (Solo oder Couch-Modus) an einem Smartphone oder Tablet.</p>
         </button>
 
         <button id="btnModeOnline" class="group text-left p-5 rounded-2xl bg-slate-900/90 border-2 border-slate-700/80 hover:border-cyan-400/80 transition shadow-xl active:scale-[0.98]">
@@ -186,7 +186,7 @@
           <li>Jeder startet mit <strong>30 Punkten</strong> (einstellbar).</li>
           <li>Solange du dran bist, verlierst du <strong>1 Punkt pro Sekunde</strong>.</li>
           <li>Tippe <strong>nur die farbig markierten Buchstaben</strong> ein.</li>
-          <li>Bei <strong>0 Punkten</strong> ist das Spiel vorbei!</li>
+          <li>Bei <strong>0 Punkten</strong> scheidest du aus – ab 3 Spielern läuft das Spiel weiter, bis nur noch einer übrig ist!</li>
         </ul>
       </div>
     </section>
@@ -846,7 +846,7 @@
         return availableLens.includes(5) ? 5 : availableLens[0];
       }
 
-      // Sanfte schrittweise Längenänderung: 4 -> 5 -> 6 bzw. 6 -> 5 -> 4
+      // Dynamischer Längenwechsel zwischen 4, 5 und 6 Buchstaben
       if (prevLen === 4) {
         currentLengthDirection = 1;
         return availableLens.includes(5) ? 5 : availableLens[availableLens.length - 1];
@@ -856,14 +856,9 @@
         return availableLens.includes(5) ? 5 : availableLens[0];
       }
 
+      // Bei prevLen === 5 abwechselnd auf 6 und 4 wechseln
       let candidate = prevLen + currentLengthDirection;
-      if (candidate > 6) {
-        currentLengthDirection = -1;
-        candidate = 5;
-      } else if (candidate < 4) {
-        currentLengthDirection = 1;
-        candidate = 5;
-      }
+      currentLengthDirection = -currentLengthDirection;
       if (availableLens.includes(candidate)) return candidate;
       return availableLens.find(L => L !== prevLen) || availableLens[0];
     }
@@ -915,8 +910,9 @@
       const mode = gameState.lengthMode || 'mix';
       const prevLen = currentWordOverride ? [...currentWordOverride].length : null;
 
-      // Nach 4 Schritten in derselben Wortfamilie (oder bei Start) auf eine neue Wortlänge / neues Cluster wechseln
-      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= 4;
+      // Nach 2 Schritten im Mix-Modus (bzw. 4 bei fester Länge) auf eine neue Wortlänge / neues Cluster wechseln
+      const switchThreshold = mode === 'mix' ? 2 : 4;
+      const forceClusterJump = Boolean(currentWordOverride) && stepsInCurrentCluster >= switchThreshold;
       const targetLen = (!currentWordOverride || forceClusterJump)
         ? getNextSmoothLength(prevLen, mode, graphs)
         : prevLen;
@@ -980,11 +976,7 @@
       scored.sort((a, b) => b.score - a.score);
       const chosen = scored[0].cand;
 
-      if (chosen.changedIndices.length === 2) {
-        stepsInCurrentCluster = 1;
-      } else {
-        stepsInCurrentCluster++;
-      }
+      stepsInCurrentCluster++;
 
       recordStepUsage(baseWord, chosen.nextWord, chosen.changedIndices);
 
@@ -1083,7 +1075,9 @@
       const players = inputs.map((inp, idx) => ({
         id: 'local-' + idx,
         name: inp.value.trim() || `Spieler ${idx + 1}`,
-        score: startPts
+        score: startPts,
+        eliminated: false,
+        eliminatedOrder: 0
       }));
 
       gameState.mode = 'local';
@@ -1233,7 +1227,7 @@
       gameState.mode = 'online-host';
       gameState.status = 'menu';
       gameState.startPoints = startPts;
-      gameState.players = [{ id: myPeerId, name: hostName, score: startPts }];
+      gameState.players = [{ id: myPeerId, name: hostName, score: startPts, eliminated: false, eliminatedOrder: 0 }];
 
       document.getElementById('onlineChoicePanel').classList.add('hidden');
       document.getElementById('onlineLobbyPanel').classList.add('hidden');
@@ -1273,7 +1267,9 @@
                 gameState.players.push({
                   id: peerKey,
                   name: (meta.name || 'Spieler').slice(0, 14),
-                  score: gameState.startPoints
+                  score: gameState.startPoints,
+                  eliminated: false,
+                  eliminatedOrder: 0
                 });
               }
             }
@@ -1471,7 +1467,9 @@
         gameState.players.push({
           id: data.id,
           name: cleanName || 'Spieler',
-          score: gameState.startPoints
+          score: gameState.startPoints,
+          eliminated: false,
+          eliminatedOrder: 0
         });
         updateLobbyUI();
         broadcastLobby();
@@ -1506,9 +1504,14 @@
         }
       } else if (msg.type === 'state') {
         const prevStatus = gameState.status;
+        const prevElimIds = new Set((gameState.players || []).filter(p => p.eliminated).map(p => p.id));
         const nextState = msg.state || {};
         if (Array.isArray(nextState.players)) {
           gameState.players = nextState.players;
+          const newlyElim = nextState.players.find(p => p.eliminated && !prevElimIds.has(p.id));
+          if (newlyElim && nextState.status === 'playing') {
+            showEliminationToast(newlyElim.name);
+          }
         }
         Object.assign(gameState, nextState);
 
@@ -1553,7 +1556,7 @@
           shake,
           state: {
             status: gameState.status,
-            players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score })),
+            players: gameState.players.map(p => ({ id: p.id, name: p.name, score: p.score, eliminated: Boolean(p.eliminated), eliminatedOrder: p.eliminatedOrder || 0 })),
             activeIndex: gameState.activeIndex,
             chainOrder: gameState.chainOrder,
             chainOrderPos: gameState.chainOrderPos,
@@ -1587,7 +1590,7 @@
         alert('Es werden mindestens 2 Spieler im Raum benötigt.');
         return;
       }
-      gameState.players.forEach(p => p.score = gameState.startPoints);
+      gameState.players.forEach(p => { p.score = gameState.startPoints; p.eliminated = false; p.eliminatedOrder = 0; });
       gameState.status = 'playing';
       gameState.activeIndex = 0;
       gameState.currentInput = {};
@@ -1605,11 +1608,76 @@
     // =========================================================================
     // 8. SPIELABLAUF, TIMER, PAUSE & EINGABE-LOGIK
     // =========================================================================
+    function getActivePlayers() {
+      return gameState.players.filter(p => !p.eliminated && p.score > 0);
+    }
+
+    function getNextActivePlayerIndex(fromIndex) {
+      const total = gameState.players.length;
+      if (total === 0) return 0;
+      for (let offset = 1; offset <= total; offset++) {
+        const candidateIdx = (fromIndex + offset) % total;
+        const p = gameState.players[candidateIdx];
+        if (p && !p.eliminated && p.score > 0) {
+          return candidateIdx;
+        }
+      }
+      return fromIndex;
+    }
+
+    function showEliminationToast(playerName) {
+      const existing = document.getElementById('elimToast');
+      if (existing) existing.remove();
+      const toast = document.createElement('div');
+      toast.id = 'elimToast';
+      toast.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-rose-950/95 border border-rose-400 text-rose-100 text-xs sm:text-sm font-extrabold shadow-2xl animate-bounce';
+      toast.textContent = `💥 ${playerName} hat 0 Punkte und scheidet aus!`;
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+      }, 3200);
+    }
+
+    function handlePlayerZeroPoints(player) {
+      player.score = 0;
+      player.eliminated = true;
+      const alreadyElimCount = gameState.players.filter(p => p.eliminated).length;
+      player.eliminatedOrder = alreadyElimCount;
+
+      const remaining = getActivePlayers();
+      const isSolo = gameState.players.length === 1;
+
+      if (isSolo || remaining.length <= 1) {
+        gameState.status = 'gameover';
+        gameState.loserName = player.name;
+        stopAllTimers();
+        playSound('buzzer');
+        broadcastState('buzzer', false, false);
+        showScreen('screenGameOver');
+        renderGameOver();
+        return;
+      }
+
+      playSound('buzzer');
+      showEliminationToast(player.name);
+
+      gameState.currentInput = {};
+      const prevStep = getCurrentStep();
+      const nextStep = pickNextNonRepeatingStep(prevStep ? prevStep.nextWord : null);
+      gameState.currentStep = nextStep;
+      gameState.syncedStep = nextStep;
+      gameState.activeIndex = getNextActivePlayerIndex(gameState.activeIndex);
+
+      renderGame(true);
+      startTurnPause();
+    }
+
     function isMyTurn() {
       if (gameState.status !== 'playing' || gameState.isPaused || gameState.isSolvedReveal) return false;
-      if (gameState.mode === 'local') return true;
       const active = gameState.players[gameState.activeIndex];
-      return active && active.id === myPeerId;
+      if (!active || active.eliminated) return false;
+      if (gameState.mode === 'local') return true;
+      return active.id === myPeerId;
     }
 
     function startClockTimer() {
@@ -1619,19 +1687,12 @@
         if (gameState.mode === 'online-guest') return;
 
         const activePlayer = gameState.players[gameState.activeIndex];
-        if (!activePlayer) return;
+        if (!activePlayer || activePlayer.eliminated) return;
 
         activePlayer.score = Math.max(0, activePlayer.score - 1);
 
         if (activePlayer.score <= 0) {
-          activePlayer.score = 0;
-          gameState.status = 'gameover';
-          gameState.loserName = activePlayer.name;
-          stopAllTimers();
-          playSound('buzzer');
-          broadcastState('buzzer', false, false);
-          showScreen('screenGameOver');
-          renderGameOver();
+          handlePlayerZeroPoints(activePlayer);
           return;
         }
 
@@ -1719,8 +1780,9 @@
       gameState.currentStep = nextStep;
       gameState.syncedStep = nextStep;
 
-      if (switchPlayer && gameState.players.length > 1) {
-        gameState.activeIndex = (gameState.activeIndex + 1) % gameState.players.length;
+      const activeCount = getActivePlayers().length;
+      if (switchPlayer && activeCount > 1) {
+        gameState.activeIndex = getNextActivePlayerIndex(gameState.activeIndex);
         renderGame(true);
         startTurnPause();
       } else {
@@ -1820,18 +1882,11 @@
 
     function performSkip() {
       const activePlayer = gameState.players[gameState.activeIndex];
-      if (!activePlayer) return;
+      if (!activePlayer || activePlayer.eliminated) return;
 
       activePlayer.score = Math.max(0, activePlayer.score - 5);
       if (activePlayer.score <= 0) {
-        activePlayer.score = 0;
-        gameState.status = 'gameover';
-        gameState.loserName = activePlayer.name;
-        stopAllTimers();
-        playSound('buzzer');
-        broadcastState('buzzer', false, false);
-        showScreen('screenGameOver');
-        renderGameOver();
+        handlePlayerZeroPoints(activePlayer);
         return;
       }
 
@@ -1846,22 +1901,27 @@
       const sb = document.getElementById('scoreboard');
       sb.innerHTML = '';
       gameState.players.forEach((p, idx) => {
-        const isActive = idx === gameState.activeIndex;
-        const isLow = p.score <= 15;
+        const isElim = Boolean(p.eliminated || p.score <= 0);
+        const isActive = !isElim && idx === gameState.activeIndex;
+        const isLow = !isElim && p.score <= 15;
         const card = document.createElement('div');
         card.className = `px-3 py-2 rounded-xl border transition flex items-center justify-between ${
-          isActive
+          isElim
+            ? 'bg-rose-950/30 border-rose-900/50 opacity-45'
+            : isActive
             ? 'bg-amber-500/20 border-amber-400 shadow-lg shadow-amber-500/15 scale-[1.02]'
-            : 'bg-slate-900/80 border-slate-800 opacity-75'
+            : 'bg-slate-900/80 border-slate-800 opacity-80'
         }`;
         card.innerHTML = `
-          <span class="text-xs sm:text-sm font-extrabold truncate pr-2 ${isActive ? 'text-white' : 'text-slate-300'}">
-            ${isActive ? '▶ ' : ''}${escapeHtml(p.name)}
+          <span class="text-xs sm:text-sm font-extrabold truncate pr-2 ${
+            isElim ? 'line-through text-slate-400' : isActive ? 'text-white' : 'text-slate-300'
+          }">
+            ${isElim ? '✕ ' : isActive ? '▶ ' : ''}${escapeHtml(p.name)}
           </span>
           <span class="text-sm sm:text-base font-black tabular-nums ${
-            isLow ? 'text-rose-400 animate-pulse' : isActive ? 'text-amber-300' : 'text-cyan-400'
+            isElim ? 'text-rose-400/70' : isLow ? 'text-rose-400 animate-pulse' : isActive ? 'text-amber-300' : 'text-cyan-400'
           }">
-            ${p.score}
+            ${isElim ? 'RAUS' : p.score}
           </span>
         `;
         sb.appendChild(card);
@@ -1974,10 +2034,20 @@
         return;
       }
 
-      document.getElementById('loserAnnouncement').textContent =
-        `${gameState.loserName} hat 0 Punkte erreicht!`;
+      const winner = [...gameState.players].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (b.eliminatedOrder || 0) - (a.eliminatedOrder || 0);
+      })[0];
 
-      const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
+      document.getElementById('loserAnnouncement').textContent =
+        winner && winner.score > 0
+          ? `${winner.name} gewinnt als letzter verbleibender Spieler!`
+          : `${gameState.loserName} hat 0 Punkte erreicht!`;
+
+      const sorted = [...gameState.players].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return (b.eliminatedOrder || 0) - (a.eliminatedOrder || 0);
+      });
 
       sorted.forEach((p, idx) => {
         const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
