@@ -138,14 +138,11 @@
   </header>
 
   <!-- HAUPTBEREICH -->
-  <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-3 flex flex-col justify-center">
+  <main class="flex-1 w-full max-w-2xl mx-auto px-2.5 sm:px-4 py-3 flex flex-col justify-center">
 
     <!-- 1. STARTBILDSCHIRM -->
     <section id="screenMenu" class="space-y-5 my-auto">
       <div class="text-center space-y-2 py-2">
-        <span class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold uppercase tracking-widest">
-          Inspiriert von „Wer stiehlt mir die Show?“
-        </span>
         <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
           Schnell denken.<br /><span class="text-amber-400">Buchstaben tauschen.</span>
         </h2>
@@ -366,7 +363,7 @@
         </button>
       </div>
 
-      <div id="keyboardContainer" class="pt-1 space-y-1.5 select-none"></div>
+      <div id="keyboardContainer" class="pt-1.5 space-y-2 select-none w-full"></div>
 
       <!-- Spielerwechsel-Pause Overlay -->
       <div id="turnPauseOverlay" class="hidden fixed inset-0 z-40 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-5">
@@ -1928,9 +1925,9 @@
         : 'flex justify-center items-center gap-2 sm:gap-3 py-1';
 
       const sizeClasses = wordLen >= 6
-        ? 'w-11 h-14 sm:w-14 sm:h-18 text-2xl sm:text-3xl rounded-xl sm:rounded-2xl'
+        ? 'w-11 h-16 sm:w-14 sm:h-20 text-2xl sm:text-3xl rounded-xl sm:rounded-2xl'
         : wordLen === 4
-        ? 'w-16 h-18 sm:w-20 sm:h-24 text-3xl sm:text-4xl rounded-2xl'
+        ? 'w-16 h-16 sm:w-20 sm:h-20 text-3xl sm:text-4xl rounded-2xl'
         : 'w-14 h-16 sm:w-16 sm:h-20 text-3xl sm:text-4xl rounded-2xl';
 
       for (let i = 0; i < wordLen; i++) {
@@ -2049,16 +2046,18 @@
 
       rows.forEach(rowKeys => {
         const rowDiv = document.createElement('div');
-        rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5';
+        rowDiv.className = 'flex justify-center gap-1 sm:gap-1.5 w-full';
 
         rowKeys.forEach(k => {
           const btn = document.createElement('button');
           btn.type = 'button';
           if (k === 'BACKSPACE') {
-            btn.className = 'key-btn px-3 sm:px-4 h-11 sm:h-12 rounded-xl font-black text-sm sm:text-base text-rose-300 flex items-center justify-center';
+            btn.className = 'key-btn px-3.5 sm:px-5 h-13 sm:h-14 min-w-[48px] sm:min-w-[58px] rounded-xl font-black text-base sm:text-lg text-rose-300 flex items-center justify-center';
+            btn.style.minHeight = '52px';
             btn.textContent = '⌫';
           } else {
-            btn.className = 'key-btn flex-1 max-w-[44px] h-11 sm:h-12 rounded-xl font-extrabold text-base sm:text-lg text-white flex items-center justify-center';
+            btn.className = 'key-btn flex-1 max-w-[56px] h-13 sm:h-14 rounded-xl font-extrabold text-lg sm:text-xl text-white flex items-center justify-center';
+            btn.style.minHeight = '52px';
             btn.textContent = k;
           }
           btn.addEventListener('click', () => handleKeyInput(k));
